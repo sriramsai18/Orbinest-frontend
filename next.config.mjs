@@ -1,0 +1,32 @@
+/** @type {import('next').NextConfig} */
+const nextConfig = {
+  // Enable Next.js Image optimization for panorama thumbnails and showcase images.
+  // This reduces payload size via automatic WebP/AVIF conversion and responsive
+  // srcset generation, improving LCP on the public showcase pages.
+  images: {
+    formats: ["image/avif", "image/webp"],
+    remotePatterns: [
+      {
+        protocol: "https",
+        hostname: "ioiqqjzulanphfmsbqel.supabase.co",
+        pathname: "/storage/v1/object/public/panoramas/**",
+      },
+    ],
+  },
+  // Allows testing on mobile devices over local WiFi network without HMR warnings
+  allowedDevOrigins: [
+    "192.168.29.165",
+    "192.168.29.165:3001",
+    "192.168.29.165:3000",
+    "localhost",
+    "localhost:3001",
+    "localhost:3000",
+    "127.0.0.1",
+    "127.0.0.1:3001",
+    "127.0.0.1:3000",
+    "*.loca.lt",
+    "*.local"
+  ],
+};
+
+export default nextConfig;
