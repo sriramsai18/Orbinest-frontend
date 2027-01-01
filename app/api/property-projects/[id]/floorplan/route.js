@@ -1,12 +1,16 @@
 import { NextResponse } from "next/server";
 import { createClient } from "@/lib/supabase/server";
-import { composeFlatFloorplan } from "@/lib/floorplanComposer";
+import { composeFlatFloorplan, FLOORPLANS_ENABLED } from "@/lib/floorplanComposer";
 
 /**
  * GET /api/property-projects/[id]/floorplan
  * Fetch or automatically compose the architectural floorplan for a property project.
  */
 export async function GET(request, { params }) {
+  if (!FLOORPLANS_ENABLED) {
+    return NextResponse.json({ error: "Floorplans are switched off." }, { status: 404 });
+  }
+
   const { id: propertyProjectId } = await params;
   const supabase = await createClient();
 
@@ -63,6 +67,10 @@ export async function GET(request, { params }) {
  * Generate / regenerate and persist the whole-flat floorplan.
  */
 export async function POST(request, { params }) {
+  if (!FLOORPLANS_ENABLED) {
+    return NextResponse.json({ error: "Floorplans are switched off." }, { status: 404 });
+  }
+
   const { id: propertyProjectId } = await params;
   const supabase = await createClient();
 

@@ -14,6 +14,7 @@ import {
   User,
 } from "lucide-react";
 import { createClient } from "@/lib/supabase/client";
+import { enteredArea } from "@/lib/floorplanComposer";
 import SignOutButton from "@/components/SignOutButton";
 import ConfirmModal from "@/components/ConfirmModal";
 
@@ -225,10 +226,10 @@ export default function AdminProjectsPage() {
                           {pp.location}
                         </span>
                       )}
-                      {pp.total_area_sqft && (
+                      {enteredArea(pp) && (
                         <span className="flex items-center gap-1">
                           <Ruler className="h-3 w-3" />
-                          {pp.total_area_sqft.toLocaleString()} sq ft
+                          {enteredArea(pp).toLocaleString()} sq ft
                         </span>
                       )}
                     </div>

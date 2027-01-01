@@ -1,7 +1,25 @@
+import { cache } from "react";
 import { notFound } from "next/navigation";
 import { createClient } from "@/lib/supabase/server";
 import ProjectShowcase from "@/components/ProjectShowcase";
 import PropertyProjectShowcase from "@/components/PropertyProjectShowcase";
+
+/**
+ * Loads a tour by the id of a project or of a single room.
+ *
+ * Visitors cannot read the tables. get_public_tour() (migration 0013) returns
+ * published tours only, without client names or unfinished rooms. Members of
+ * the organization that owns the tour also get it unpublished, as a preview.
+ */
+const loadTour = cache(async (id) => {
+  const supabase = await createClient();
+  const { data, error } = await supabase.rpc("get_public_tour", { tour_id: id });
+  if (error) {
+    if (error.code === "22P02") return null; // not a valid id
+    throw new Error(`Could not load the tour: ${error.message}`);
+  }
+  return data;
+});
 
 /**
  * Next.js 15 passes route params as a Promise.
@@ -9,28 +27,11 @@ import PropertyProjectShowcase from "@/components/PropertyProjectShowcase";
  */
 export async function generateMetadata({ params }) {
   const { id } = await params;
-  const supabase = await createClient();
+  const tour = await loadTour(id);
+  if (!tour) return { title: "Not Found — Orbinest°" };
 
-  // Try fetching as a property project folder first
-  const { data: pp } = await supabase
-    .from("property_projects")
-    .select("name, property_type, location")
-    .eq("id", id)
-    .single();
-
-  if (pp) {
-    return {
-      title: `${pp.name} (${pp.property_type}) — Orbinest°`,
-      description: `Explore the dynamic 360° virtual rooms of ${pp.name} designed by Orbinest°.`,
-    };
-  }
-
-  // Fallback: try fetching as an individual room
-  const { data: room } = await supabase
-    .from("projects")
-    .select("title, location, style_category")
-    .eq("id", id)
-    .single();
+  const robots = tour.is_preview ? { index: false, follow: false } : undefined;
+  const room = tour.rooms.find((r) => r.id === tour.room_id);
 
   if (room) {
     const descriptor = [room.style_category, room.location]
@@ -42,89 +43,40 @@ export async function generateMetadata({ params }) {
       description: descriptor
         ? `${descriptor}. Explore this room in an interactive 360° tour by Orbinest°.`
         : `Explore ${room.title} in an interactive 360° tour by Orbinest°.`,
+      robots,
     };
   }
 
-  return { title: "Not Found — Orbinest°" };
+  return {
+    title: `${tour.project.name} (${tour.project.property_type}) — Orbinest°`,
+    description: `Explore the dynamic 360° virtual rooms of ${tour.project.name} designed by Orbinest°.`,
+    robots,
+  };
 }
 
 export default async function ProjectPage({ params }) {
   const { id } = await params;
-  const supabase = await createClient();
+  const tour = await loadTour(id);
+  if (!tour) notFound();
 
-  // 1. Try finding a parent property project folder
-  const { data: propertyProject } = await supabase
-    .from("property_projects")
-    .select("*")
-    .eq("id", id)
-    .single();
+  const room = tour.rooms.find((r) => r.id === tour.room_id);
 
-  if (propertyProject) {
-    // Fetch all rooms (projects) linked to this property project
-    const { data: rooms } = await supabase
-      .from("projects")
-      .select("*")
-      .eq("property_project_id", id)
-      .order("created_at", { ascending: false });
-
-    // Transform panorama URLs for all rooms in case they are private
-    // (Bucket is now public, no transformation needed)
-    if (rooms && rooms.length > 0) {
-      for (const r of rooms) {
-        if (r.panorama_url) {
-          // r.panorama_url = await getSignedUrlIfPrivate(supabase, r.panorama_url);
-        }
-      }
-    }
-
-    return (
-      <div className="font-body">
-        <PropertyProjectShowcase
-          propertyProject={propertyProject}
-          rooms={rooms || []}
-        />
-      </div>
-    );
-  }
-
-  // 2. Try finding an individual room
-  const { data: room } = await supabase
-    .from("projects")
-    .select("*")
-    .eq("id", id)
-    .single();
-
-  if (room) {
-    let parentProject = null;
-    let siblingRooms = [];
-
-    if (room.property_project_id) {
-      const { data: pp } = await supabase
-        .from("property_projects")
-        .select("*")
-        .eq("id", room.property_project_id)
-        .single();
-      parentProject = pp;
-
-      const { data: sRooms } = await supabase
-        .from("projects")
-        .select("*")
-        .eq("property_project_id", room.property_project_id)
-        .order("created_at", { ascending: false });
-      siblingRooms = sRooms || [];
-    }
-
-    return (
-      <div className="font-body">
+  return (
+    <div className="font-body">
+      {tour.is_preview && (
+        <p className="bg-[#B9975B] px-4 py-2 text-center text-xs font-medium text-black">
+          Preview. Only your team can see this until you publish it.
+        </p>
+      )}
+      {room ? (
         <ProjectShowcase
           project={room}
-          parentProject={parentProject}
-          siblingRooms={siblingRooms}
+          parentProject={tour.project}
+          siblingRooms={tour.project ? tour.rooms : []}
         />
-      </div>
-    );
-  }
-
-  notFound();
+      ) : (
+        <PropertyProjectShowcase propertyProject={tour.project} rooms={tour.rooms} />
+      )}
+    </div>
+  );
 }
-

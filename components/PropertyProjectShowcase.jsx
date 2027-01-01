@@ -17,7 +17,7 @@ import {
 } from "lucide-react";
 import Custom360Viewer from "@/components/Custom360Viewer";
 import FloorplanOverlay from "@/components/FloorplanOverlay";
-import { composeFlatFloorplan } from "@/lib/floorplanComposer";
+import { composeFlatFloorplan, FLOORPLANS_ENABLED } from "@/lib/floorplanComposer";
 
 const ACCENT = "#B9975B";
 
@@ -59,6 +59,7 @@ export default function PropertyProjectShowcase({ propertyProject = {}, rooms = 
 
   // Whole-Flat Architectural Floorplan SVG
   const floorplanSvg = useMemo(() => {
+    if (!FLOORPLANS_ENABLED) return null;
     if (propertyProject.floorplan_svg) return propertyProject.floorplan_svg;
     if (readyRooms.length === 0) return null;
     const comp = composeFlatFloorplan({

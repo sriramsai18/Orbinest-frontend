@@ -78,13 +78,14 @@ function clearOfflineQueue(captureId) {
   try { localStorage.removeItem(`${OFFLINE_QUEUE_KEY}_${captureId}`); } catch { }
 }
 
-async function uploadFrameWithRetry(frame, captureId, retries = UPLOAD_MAX_RETRIES) {
+async function uploadFrameWithRetry(frame, captureId, projectId, retries = UPLOAD_MAX_RETRIES) {
   let lastError = null;
   for (let attempt = 0; attempt < retries; attempt++) {
     try {
       const controller = new AbortController();
       const timeoutId = setTimeout(() => controller.abort(), SINGLE_FRAME_UPLOAD_TIMEOUT_MS);
       const formData = new FormData();
+      formData.append('projectId', projectId);
       formData.append('captureId', captureId);
       formData.append('frame', frame.blob);
       formData.append('index', frame.index.toString());
@@ -694,7 +695,7 @@ export function useGuidedCapture({ projectId, gridOptions }) {
         }
 
         const batch = allFrameData.slice(i, i + UPLOAD_CONCURRENCY);
-        const results = await Promise.allSettled(batch.map(frame => uploadFrameWithRetry(frame, captureId)));
+        const results = await Promise.allSettled(batch.map(frame => uploadFrameWithRetry(frame, captureId, projectId)));
 
         results.forEach((result, batchIndex) => {
           const frame = batch[batchIndex];
