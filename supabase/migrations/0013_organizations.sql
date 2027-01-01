@@ -146,15 +146,18 @@ returns boolean language sql stable security definer set search_path = public as
     else false end;
 $$;
 
-drop policy if exists "Authenticated users can upload raw captures"       on storage.objects;
-drop policy if exists "Authenticated users can delete their raw captures" on storage.objects;
-drop policy if exists "Admins can read raw captures"   on storage.objects;
-drop policy if exists "Admins can upload raw captures" on storage.objects;
-drop policy if exists "Admins can delete raw captures" on storage.objects;
-drop policy if exists "Public can view panoramas"      on storage.objects;
-drop policy if exists "Admins can upload panoramas"    on storage.objects;
-drop policy if exists "Admins can update panoramas"    on storage.objects;
-drop policy if exists "Admins can delete panoramas"    on storage.objects;
+-- Remove every older rule on these two buckets, whatever it was called. Some
+-- were added by hand in the dashboard and are not in these files.
+do $$
+declare p record;
+begin
+  for p in select policyname from pg_policies
+           where schemaname = 'storage' and tablename = 'objects'
+             and concat(qual, with_check) ~ '(raw-captures|panoramas|owns_tour_file)'
+  loop
+    execute format('drop policy %I on storage.objects', p.policyname);
+  end loop;
+end $$;
 
 -- Photos are uploaded only through /api/captures/upload, and panoramas only by
 -- the worker, so the browser needs to read and delete, never to write.
