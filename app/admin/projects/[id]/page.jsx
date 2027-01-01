@@ -28,6 +28,7 @@ import {
   User,
 } from "lucide-react";
 import { createClient } from "@/lib/supabase/client";
+import { deleteRoomFiles } from "@/lib/deleteRoomFiles";
 import ConfirmModal from "@/components/ConfirmModal";
 import {
   composeFlatFloorplan,
@@ -202,39 +203,9 @@ export default function ProjectRoomsPage() {
     setDeleting(true);
 
     try {
-      // 1. Delete panorama from storage if it exists
-      if (deleteTarget.panorama_url) {
-        const storagePathMatch = deleteTarget.panorama_url.match(
-          /panoramas\/(.+)$/
-        );
-        if (storagePathMatch && storagePathMatch[1]) {
-          await supabase.storage
-            .from("panoramas")
-            .remove([storagePathMatch[1]]);
-        }
-      }
+      // Files first: the storage rules need the room row to still exist.
+      await deleteRoomFiles(supabase, deleteTarget.id);
 
-      // 2. Delete raw frames for all captures associated with this project
-      const { data: captures } = await supabase
-        .from("captures")
-        .select("id")
-        .eq("project_id", deleteTarget.id);
-
-      if (captures && captures.length > 0) {
-        for (const capture of captures) {
-          const { data: files } = await supabase.storage
-            .from("raw-captures")
-            .list(capture.id);
-
-          if (files && files.length > 0) {
-            const filePaths = files.map((file) => `${capture.id}/${file.name}`);
-            await supabase.storage.from("raw-captures").remove(filePaths);
-          }
-        }
-      }
-
-      // 3. Delete the room row (this will cascade delete the capture rows if foreign keys are set up, 
-      // but we do it manually or let cascade handle it)
       const { error: delErr } = await supabase
         .from("projects")
         .delete()

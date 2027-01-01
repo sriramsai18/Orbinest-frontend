@@ -36,6 +36,11 @@ export default function ClientLayout({ children }) {
     }
   }, [isHomePage]);
 
+  // Fetch the home page's sample room while the splash screen plays.
+  useEffect(() => {
+    if (isHomePage) new Image().src = "/room/sample-2k.webp";
+  }, [isHomePage]);
+
   const handleSplashComplete = () => {
     setShowSplash(false);
     setSplashComplete(true);

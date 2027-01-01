@@ -14,6 +14,7 @@ import {
   User,
 } from "lucide-react";
 import { createClient } from "@/lib/supabase/client";
+import { deleteRoomFiles } from "@/lib/deleteRoomFiles";
 import { enteredArea } from "@/lib/floorplanComposer";
 import SignOutButton from "@/components/SignOutButton";
 import ConfirmModal from "@/components/ConfirmModal";
@@ -87,6 +88,14 @@ export default function AdminProjectsPage() {
     setDeleting(true);
 
     try {
+      // Files first: the storage rules need the room rows to still exist.
+      const { data: rooms, error: roomsErr } = await supabase
+        .from("projects")
+        .select("id")
+        .eq("property_project_id", deleteTarget.id);
+      if (roomsErr) throw roomsErr;
+      for (const room of rooms || []) await deleteRoomFiles(supabase, room.id);
+
       // Cascading delete will remove all rooms (projects rows) under this
       // property_project, thanks to ON DELETE CASCADE.
       const { error: delErr } = await supabase

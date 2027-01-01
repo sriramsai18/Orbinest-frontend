@@ -42,7 +42,7 @@ npm install three @supabase/supabase-js @supabase/ssr clsx tailwind-merge lucide
 NEXT_PUBLIC_SUPABASE_URL=https://your-project.supabase.co
 NEXT_PUBLIC_SUPABASE_ANON_KEY=your-anon-key
 
-# Server-only. Needed for photo uploads and password resets.
+# Server-only. Needed for photo uploads.
 SUPABASE_SERVICE_ROLE_KEY=your-service-role-key
 
 # Must match worker/.env.example's WORKER_SHARED_SECRET exactly.
@@ -56,10 +56,10 @@ STITCH_WORKER_SECRET=change-me-to-a-long-random-value
 In the Supabase SQL editor, run the files in `supabase/migrations/` in this order:
 1. `0001_init_livnest_tours.sql` (first, because `0000` uses what it creates)
 2. `0000_sql_editor.sql`
-3. `0002` to `0013`, in number order
+3. `0002` to `0014`, in number order
 
-On a database that already has `0001` to `0012`, run only `0013_organizations.sql`,
-**before** you deploy the matching code.
+On a database that already has `0001` to `0012`, run `0013_organizations.sql` and
+`0014_cleanup.sql` **before** you deploy the matching code.
 
 **Organizations.** Everyone who uses the dashboard belongs to one organization
 and sees only its projects. Tours are private until someone presses **Publish**.
@@ -120,6 +120,11 @@ headroom (budget accordingly, or test on your own hardware first).
 | `components/GuidedCaptureViewer.jsx` | AR-style capture wizard — camera feed + projected target reticles |
 | `components/HotspotModal.jsx` | Metadata form used by the admin editor |
 | `components/Admin360Editor.jsx` | Alt+Click / double-click hotspot placement + Supabase mutation |
+| `components/HomeExperience.jsx` | Home page: scroll story from loose photos to standing in the room |
+| `components/AuthShell.jsx` | Shared 3D room, fields and messages for sign-in and password reset |
+| `components/three/RoomSphere.jsx` | The 72 capture-grid photos drawn around one 360° room |
+| `public/room/` | Computer-made sample room used on the home and sign-in pages |
+| `lib/deleteRoomFiles.js` | Removes all stored files of a room before its row is deleted |
 | `components/ProjectShowcase.jsx` | Public showcase page chrome |
 | `components/SignOutButton.jsx` | Small client component for the dashboard |
 | `app/admin/login/page.jsx` | Admin sign-in |

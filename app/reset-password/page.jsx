@@ -2,13 +2,8 @@
 
 import { Suspense, useEffect, useMemo, useState } from "react";
 import { useRouter, useSearchParams } from "next/navigation";
-import {
-  AlertTriangle,
-  ArrowLeft,
-  CheckCircle2,
-  KeyRound,
-  Loader2,
-} from "lucide-react";
+import { Loader2 } from "lucide-react";
+import { AUTH_LINK, AuthButton, AuthField, AuthHeading, AuthMessage, AuthShell } from "@/components/AuthShell";
 import { createClient } from "@/lib/supabase/client";
 
 function ResetPasswordForm() {
@@ -146,116 +141,34 @@ function ResetPasswordForm() {
     router.replace("/admin/login?reset=success");
   }
 
+  const matches = password.length >= 6 && password === confirmPassword;
+
   return (
-    <div className="flex min-h-screen items-center justify-center bg-black px-6">
-      <a
-        href="/admin/login"
-        className="absolute left-4 top-4 flex items-center gap-2 rounded-md border border-white/15 bg-black/40 px-3 py-2 text-sm text-white/70 transition-colors hover:bg-white/10 hover:text-white"
-      >
-        <ArrowLeft className="h-4 w-4" />
-        Back to sign in
-      </a>
-
-      <div className="w-full max-w-sm">
-        <div className="mb-8 text-center">
-          <div className="mx-auto flex h-10 w-10 items-center justify-center rounded-full border border-white/15">
-            <KeyRound className="h-4 w-4 text-white/60" />
-          </div>
-          <p className="mt-4 text-xs uppercase tracking-[0.2em] text-white/40">
-            Orbinest°
-          </p>
-          <h1 className="mt-1 text-xl font-medium text-white">
-            Set new password
-          </h1>
-        </div>
-
-        {checkingSession ? (
-          <div className="flex flex-col items-center gap-3 rounded-md border border-white/10 bg-black/40 px-4 py-8 text-center text-sm text-white/60">
-            <Loader2 className="h-5 w-5 animate-spin text-white/60" />
-            Verifying reset link…
-          </div>
-        ) : updated ? (
-          <div className="flex items-start gap-2 rounded-md border border-emerald-500/30 bg-emerald-950/30 px-3 py-3 text-xs text-emerald-300">
-            <CheckCircle2 className="mt-0.5 h-4 w-4 shrink-0" />
-            <span>Password updated. Redirecting to sign in…</span>
-          </div>
-        ) : !hasSession ? (
-          <div className="space-y-4">
-            <div className="flex items-start gap-2 rounded-md border border-red-500/30 bg-red-950/30 px-3 py-3 text-xs text-red-300">
-              <AlertTriangle className="mt-0.5 h-4 w-4 shrink-0" />
-              <span>
-                {error ||
-                  "This password reset link is invalid or has expired."}
-              </span>
-            </div>
-            <a
-              href="/admin/login?mode=reset"
-              className="flex w-full items-center justify-center rounded-md bg-white px-4 py-2.5 text-sm font-medium text-black transition-opacity hover:opacity-90"
-            >
-              Request a new reset link
-            </a>
-          </div>
-        ) : (
-          <form onSubmit={handleSubmit} className="space-y-4">
-            <div>
-              <label
-                htmlFor="new-password"
-                className="mb-1.5 block text-xs uppercase tracking-wide text-white/50"
-              >
-                New password
-              </label>
-              <input
-                id="new-password"
-                type="password"
-                autoComplete="new-password"
-                required
-                minLength={6}
-                value={password}
-                onChange={(event) => setPassword(event.target.value)}
-                disabled={isSubmitting}
-                className="w-full rounded-md border border-white/15 bg-black/40 px-3 py-2.5 text-sm text-white placeholder:text-white/30 focus:border-white/40 focus:outline-none disabled:opacity-50"
-              />
-            </div>
-
-            <div>
-              <label
-                htmlFor="confirm-password"
-                className="mb-1.5 block text-xs uppercase tracking-wide text-white/50"
-              >
-                Confirm password
-              </label>
-              <input
-                id="confirm-password"
-                type="password"
-                autoComplete="new-password"
-                required
-                minLength={6}
-                value={confirmPassword}
-                onChange={(event) => setConfirmPassword(event.target.value)}
-                disabled={isSubmitting}
-                className="w-full rounded-md border border-white/15 bg-black/40 px-3 py-2.5 text-sm text-white placeholder:text-white/30 focus:border-white/40 focus:outline-none disabled:opacity-50"
-              />
-            </div>
-
-            {error && (
-              <div className="flex items-start gap-2 rounded-md border border-red-500/30 bg-red-950/30 px-3 py-2 text-xs text-red-300">
-                <AlertTriangle className="mt-0.5 h-3.5 w-3.5 shrink-0" />
-                {error}
-              </div>
-            )}
-
-            <button
-              type="submit"
-              disabled={isSubmitting}
-              className="flex w-full items-center justify-center gap-2 rounded-md bg-white px-4 py-2.5 text-sm font-medium text-black transition-opacity hover:opacity-90 disabled:opacity-60"
-            >
-              {isSubmitting && <Loader2 className="h-4 w-4 animate-spin" />}
-              {isSubmitting ? "Updating password…" : "Update password"}
-            </button>
+    <AuthShell closed={updated ? 1 : (password.length >= 6 ? 0.45 : 0) + (matches ? 0.4 : 0)}>
+      {checkingSession ? (
+        <p role="status" className="flex items-center gap-3 text-white/75">
+          <Loader2 className="h-5 w-5 animate-spin" />
+          Checking your link
+        </p>
+      ) : updated ? (
+        <AuthMessage success="Password saved. Taking you to sign in." />
+      ) : !hasSession ? (
+        <>
+          <AuthHeading title="This link has expired">{error || "Reset links work once and only for a short time."}</AuthHeading>
+          <a href="/admin/login?mode=reset" className={AUTH_LINK}>Send a new link</a>
+        </>
+      ) : (
+        <>
+          <AuthHeading title="New password" />
+          <form onSubmit={handleSubmit} className="space-y-6">
+            <AuthField id="new-password" label="New password (at least 6 characters)" type="password" autoComplete="new-password" required minLength={6} value={password} onChange={(e) => setPassword(e.target.value)} disabled={isSubmitting} />
+            <AuthField id="confirm-password" label="Type it again" type="password" autoComplete="new-password" required minLength={6} value={confirmPassword} onChange={(e) => setConfirmPassword(e.target.value)} disabled={isSubmitting} />
+            <AuthMessage error={error} />
+            <AuthButton busy={isSubmitting}>{isSubmitting ? "Saving" : "Save password"}</AuthButton>
           </form>
-        )}
-      </div>
-    </div>
+        </>
+      )}
+    </AuthShell>
   );
 }
 

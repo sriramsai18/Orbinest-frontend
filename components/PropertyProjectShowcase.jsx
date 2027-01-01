@@ -80,7 +80,7 @@ export default function PropertyProjectShowcase({ propertyProject = {}, rooms = 
   };
 
   return (
-    <main className="min-h-screen bg-[#0A0908] text-[#F3EDE4] selection:bg-white/10 selection:text-black">
+    <main className="relative min-h-screen overflow-x-clip bg-[#0A0908] text-[#F3EDE4] selection:bg-white/10 selection:text-black">
       {/* Background radial glow */}
       <div className="absolute inset-0 -z-10 bg-[radial-gradient(ellipse_at_top,_var(--tw-gradient-stops))] from-neutral-900/40 via-black to-black" />
       <div className="absolute top-0 left-1/2 -translate-x-1/2 -z-10 h-[600px] w-[1200px] rounded-full bg-gradient-to-b from-[#B9975B]/5 to-transparent blur-[140px]" />
