@@ -125,6 +125,10 @@ headroom (budget accordingly, or test on your own hardware first).
 | `components/three/RoomSphere.jsx` | The 72 capture-grid photos drawn around one 360° room |
 | `public/room/` | Computer-made sample room used on the home and sign-in pages |
 | `lib/deleteRoomFiles.js` | Removes all stored files of a room before its row is deleted |
+| `app/demo/page.jsx` | The spatial viewer with a computer-made sample flat |
+| `components/viewer/` | Spatial viewer: room HUD, floor plan radar, doorway markers, room dock, camera readout |
+| `lib/viewer/scene.js` | Three.js side of the viewer: drag, zoom, tilt, room changes, grid fallback |
+| `lib/viewer/demoFlat.js` | The sample flat, and the data shape to copy for a real one |
 | `components/ProjectShowcase.jsx` | Public showcase page chrome |
 | `components/SignOutButton.jsx` | Small client component for the dashboard |
 | `app/admin/login/page.jsx` | Admin sign-in |

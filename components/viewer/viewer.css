@@ -1,0 +1,38 @@
+@font-face { font-family: "Viewer Inter"; src: url("/fonts/inter-latin-wght-normal.woff2") format("woff2"); font-weight: 100 900; font-display: swap; }
+@font-face { font-family: "Viewer Mono"; src: url("/fonts/jetbrains-mono-latin-wght-normal.woff2") format("woff2"); font-weight: 100 800; font-display: swap; }
+
+.viewer { font-family: "Viewer Inter", Inter, system-ui, sans-serif; -webkit-tap-highlight-color: transparent; overscroll-behavior: none; }
+.font-viewer-mono { font-family: "Viewer Mono", "JetBrains Mono", ui-monospace, monospace; font-variant-numeric: tabular-nums; }
+
+.viewer .glass {
+  background: rgba(14, 14, 17, 0.78); border: 1px solid rgba(255, 255, 255, 0.1);
+  -webkit-backdrop-filter: blur(18px); backdrop-filter: blur(18px);
+}
+.viewer-safe-top { top: max(0.75rem, env(safe-area-inset-top)); }
+.viewer-safe-bottom { bottom: max(0.9rem, env(safe-area-inset-bottom)); }
+@media (min-width: 640px) { .viewer-safe-top, .viewer-safe-bottom { margin-block: 0.5rem; } }
+
+.viewer-focus:focus-visible { outline: 2px solid #f4f4f5; outline-offset: 2px; }
+.viewer-stage:focus { outline: none; }
+.viewer-stage:focus-visible { box-shadow: inset 0 0 0 2px #f97316; }
+
+/* A doorway marker lying on the floor. --ring is set from its distance. */
+.viewer-portal { --ring: 1; transition: opacity 0.2s; }
+.viewer-rings { position: absolute; left: 50%; top: 0; width: 0; height: 0; perspective: 620px; }
+.viewer-rings > * {
+  position: absolute; width: 132px; height: 132px; margin: -66px; border-radius: 50%;
+  transform: scale(var(--ring)) rotateX(62deg);
+}
+.viewer-rings i:nth-child(1) { border: 2px solid #f4f4f5; }
+.viewer-rings i:nth-child(2) { width: 88px; height: 88px; margin: -44px; border: 1.5px solid rgba(249, 115, 22, 0.95); }
+.viewer-rings i:nth-child(3) { border: 2px solid rgba(249, 115, 22, 0.8); animation: viewer-pulse 2.4s cubic-bezier(0.22, 1, 0.36, 1) infinite; }
+.viewer-rings b { background: radial-gradient(circle, rgba(249, 115, 22, 0.75) 0 12%, rgba(249, 115, 22, 0.28) 34%, rgba(249, 115, 22, 0.1) 68%, transparent 70%); transition: background-color 0.2s; }
+button:hover > .viewer-rings b, button:focus-visible > .viewer-rings b { background-color: rgba(249, 115, 22, 0.3); }
+button:focus-visible > .viewer-rings i:nth-child(1) { border-width: 4px; }
+.viewer-rings::after { content: ""; position: absolute; width: 132px; height: 72px; margin: -36px -66px; transform: scale(var(--ring)); } /* easy to hit */
+.viewer-portal-label { position: relative; display: block; transform: translateY(calc(-100% - 52px * var(--ring))); }
+@keyframes viewer-pulse {
+  from { transform: scale(calc(var(--ring) * 0.66)) rotateX(62deg); opacity: 1; }
+  to { transform: scale(calc(var(--ring) * 1.34)) rotateX(62deg); opacity: 0; }
+}
+@media (prefers-reduced-motion: reduce) { .viewer-rings i:nth-child(3) { animation: none; opacity: 0; } }
