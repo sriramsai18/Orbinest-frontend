@@ -17,7 +17,7 @@ import {
 } from "lucide-react";
 import Custom360Viewer from "@/components/Custom360Viewer";
 import FloorplanOverlay from "@/components/FloorplanOverlay";
-import { composeFlatFloorplan } from "@/lib/floorplanComposer";
+import { composeFlatFloorplan, FLOORPLANS_ENABLED } from "@/lib/floorplanComposer";
 
 const ACCENT = "#B9975B";
 
@@ -59,6 +59,7 @@ export default function PropertyProjectShowcase({ propertyProject = {}, rooms = 
 
   // Whole-Flat Architectural Floorplan SVG
   const floorplanSvg = useMemo(() => {
+    if (!FLOORPLANS_ENABLED) return null;
     if (propertyProject.floorplan_svg) return propertyProject.floorplan_svg;
     if (readyRooms.length === 0) return null;
     const comp = composeFlatFloorplan({
@@ -79,7 +80,7 @@ export default function PropertyProjectShowcase({ propertyProject = {}, rooms = 
   };
 
   return (
-    <main className="min-h-screen bg-[#0A0908] text-[#F3EDE4] selection:bg-white/10 selection:text-black">
+    <main className="relative min-h-screen overflow-x-clip bg-[#0A0908] text-[#F3EDE4] selection:bg-white/10 selection:text-black">
       {/* Background radial glow */}
       <div className="absolute inset-0 -z-10 bg-[radial-gradient(ellipse_at_top,_var(--tw-gradient-stops))] from-neutral-900/40 via-black to-black" />
       <div className="absolute top-0 left-1/2 -translate-x-1/2 -z-10 h-[600px] w-[1200px] rounded-full bg-gradient-to-b from-[#B9975B]/5 to-transparent blur-[140px]" />

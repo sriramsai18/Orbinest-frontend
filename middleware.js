@@ -7,11 +7,11 @@ import { createServerClient } from "@supabase/ssr";
  *      @supabase/ssr — session refresh cannot happen reliably in Server
  *      Components alone).
  *   2. Gate access: unauthenticated visitors are sent to /admin/login;
- *      authenticated-but-not-admin visitors are sent to /admin/login with
+ *      signed-in people without an organization are sent to /admin/login with
  *      an error flag. This is a UX-level convenience — the real security
- *      boundary is the `is_admin()`-gated RLS policies in Postgres.
+ *      boundary is the per-organization RLS policies in Postgres (0013).
  *
- * Performance: the `is_admin()` RPC result is cached in a short-lived
+ * Performance: the `current_org_id()` RPC result is cached in a short-lived
  * cookie (5 min TTL) to avoid a second network round-trip on every
  * navigation. The cache is per-user (keyed by user.id) and invalidated
  * on sign-out (the cookie is scoped to /admin).
@@ -76,7 +76,7 @@ export async function middleware(request) {
 
     if (!isAdmin) {
       // Cache miss or mismatched user — do the RPC and cache the result.
-      const { data: rpcResult } = await supabase.rpc("is_admin");
+      const { data: rpcResult } = await supabase.rpc("current_org_id");
       isAdmin = !!rpcResult;
       if (isAdmin) {
         response.cookies.set(ADMIN_CACHE_COOKIE, expectedCacheValue, {
@@ -100,7 +100,7 @@ export async function middleware(request) {
     let isAdmin = cachedAdmin === expectedCacheValue;
 
     if (!isAdmin) {
-      const { data: rpcResult } = await supabase.rpc("is_admin");
+      const { data: rpcResult } = await supabase.rpc("current_org_id");
       isAdmin = !!rpcResult;
       if (isAdmin) {
         response.cookies.set(ADMIN_CACHE_COOKIE, expectedCacheValue, {

@@ -2,14 +2,18 @@ import { NextResponse } from "next/server";
 import { createClient } from "@/lib/supabase/server";
 import { createAdminClient } from "@/lib/supabase/admin";
 
+const UUID = /^[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}$/i;
+
 /**
  * POST /api/captures/upload
  *
  * Server-side upload endpoint that validates authentication and
  * uploads frames to Supabase Storage using the service-role client
- * (bypassing storage RLS) after confirming the caller is an admin.
+ * (bypassing storage RLS) after confirming that the room belongs to the
+ * caller's organization and that the capture is not someone else's.
  *
  * Body: FormData with:
+ *   - projectId: string (the room)
  *   - captureId: string
  *   - frame: File (the image blob)
  *   - index: number (frame index)
@@ -26,44 +30,59 @@ export async function POST(request) {
     return NextResponse.json({ error: "Not authenticated." }, { status: 401 });
   }
 
-  // Check if user is admin
-  try {
-    const { data: isAdmin, error } = await supabase.rpc("is_admin");
-    if (error) throw error;
-    if (!isAdmin) {
-      return NextResponse.json({ error: "Not authorized." }, { status: 403 });
-    }
-  } catch (error) {
-    return NextResponse.json({ error: "Service unavailable." }, { status: 503 });
-  }
-
   try {
     const formData = await request.formData();
-    const captureId = formData.get("captureId");
+    const projectId = String(formData.get("projectId") || "");
+    const captureId = String(formData.get("captureId") || "");
     const frame = formData.get("frame");
     const index = parseInt(formData.get("index"), 10);
     const metadataStr = formData.get("metadata");
 
-    if (!captureId || !frame || isNaN(index)) {
+    if (!UUID.test(projectId) || !UUID.test(captureId) || !frame || !(index >= 0 && index < 1000)) {
       return NextResponse.json(
-        { error: "Missing required fields: captureId, frame, index" },
+        { error: "Missing or invalid fields: projectId, captureId, frame, index" },
         { status: 400 }
       );
     }
 
     const metadata = metadataStr ? JSON.parse(metadataStr) : {};
-    const safeCaptureId = String(captureId).replace(/[^a-z0-9-]/gi, '');
-    const path = `${safeCaptureId}/${String(index).padStart(3, "0")}.jpg`;
+    const path = `${captureId.toLowerCase()}/${String(index).padStart(3, "0")}.jpg`;
+
+    // Row rules only return rooms of the caller's own organization.
+    const { data: room, error: roomError } = await supabase
+      .from("projects")
+      .select("id")
+      .eq("id", projectId)
+      .maybeSingle();
+    if (roomError) {
+      return NextResponse.json({ error: "Service unavailable." }, { status: 503 });
+    }
+    if (!room) {
+      return NextResponse.json({ error: "Not authorized." }, { status: 403 });
+    }
+
+    // The capture row is written after the photos, so normally there is none
+    // yet. If there is one, it must be for this room. Checked with the
+    // service role because other organizations' captures are hidden from us.
+    const adminClient = createAdminClient();
+    const { data: existing, error: existingError } = await adminClient
+      .from("captures")
+      .select("project_id")
+      .eq("id", captureId)
+      .maybeSingle();
+    if (existingError) {
+      return NextResponse.json({ error: "Service unavailable." }, { status: 503 });
+    }
+    if (existing && existing.project_id !== room.id) {
+      return NextResponse.json({ error: "Not authorized." }, { status: 403 });
+    }
 
     // Convert Web File to Buffer to guarantee binary data is transmitted.
     // Some Node.js environments fail to serialize the Web File object properly,
     // causing empty uploads to Supabase Storage.
     const frameBuffer = Buffer.from(await frame.arrayBuffer());
 
-    // Use the service-role admin client for the actual storage write.
-    // This bypasses storage RLS — safe because we already verified the
-    // caller is an authenticated admin above.
-    const adminClient = createAdminClient();
+    // The service role bypasses storage RLS — safe after the checks above.
     const { data, error: uploadError } = await adminClient.storage
       .from("raw-captures")
       .upload(path, frameBuffer, {

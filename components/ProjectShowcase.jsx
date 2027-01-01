@@ -4,7 +4,7 @@ import { useMemo, useEffect, useState } from "react";
 import { ArrowLeft, ArrowUpRight, ChevronDown, MapPin, Building2, Map } from "lucide-react";
 import Custom360Viewer from "@/components/Custom360Viewer";
 import FloorplanOverlay from "@/components/FloorplanOverlay";
-import { composeFlatFloorplan } from "@/lib/floorplanComposer";
+import { composeFlatFloorplan, FLOORPLANS_ENABLED } from "@/lib/floorplanComposer";
 
 const ACCENT = "#B9975B";
 
@@ -42,6 +42,7 @@ export default function ProjectShowcase({ project = {}, parentProject = null, si
 
   // Multi-room floorplan SVG if part of a flat, or single room floorplan
   const floorplanSvg = useMemo(() => {
+    if (!FLOORPLANS_ENABLED) return null;
     if (parentProject?.floorplan_svg) return parentProject.floorplan_svg;
     if (siblingRooms.length > 0) {
       const comp = composeFlatFloorplan({

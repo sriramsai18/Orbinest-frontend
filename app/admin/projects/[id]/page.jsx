@@ -12,6 +12,8 @@ import {
   Download,
   ExternalLink,
   Eye,
+  EyeOff,
+  Globe,
   ImageOff,
   Layers,
   Loader2,
@@ -26,8 +28,14 @@ import {
   User,
 } from "lucide-react";
 import { createClient } from "@/lib/supabase/client";
+import { deleteRoomFiles } from "@/lib/deleteRoomFiles";
 import ConfirmModal from "@/components/ConfirmModal";
-import { composeFlatFloorplan, getBhkCompletionStatus, BHK_CONFIGS } from "@/lib/floorplanComposer";
+import {
+  composeFlatFloorplan,
+  enteredArea,
+  FLOORPLANS_ENABLED,
+  getBhkCompletionStatus,
+} from "@/lib/floorplanComposer";
 import { isStitched, needsReview } from "@/lib/roomStatus";
 
 const TYPE_COLORS = {
@@ -63,6 +71,8 @@ export default function ProjectRoomsPage() {
   const [deleteTarget, setDeleteTarget] = useState(null);
   const [deleting, setDeleting] = useState(false);
 
+  const [publishing, setPublishing] = useState(false);
+
   useEffect(() => {
     async function fetchData() {
       // 1. Fetch the parent property project
@@ -96,7 +106,7 @@ export default function ProjectRoomsPage() {
         setRooms(fetchedRooms);
 
         // Auto-generate floorplan preview if not saved yet and ready rooms exist
-        if (!pp.floorplan_svg) {
+        if (FLOORPLANS_ENABLED && !pp.floorplan_svg) {
           const ready = fetchedRooms.filter((r) => r.status === "ready");
           if (ready.length > 0) {
             const comp = composeFlatFloorplan({ propertyProject: pp, rooms: ready });
@@ -193,39 +203,9 @@ export default function ProjectRoomsPage() {
     setDeleting(true);
 
     try {
-      // 1. Delete panorama from storage if it exists
-      if (deleteTarget.panorama_url) {
-        const storagePathMatch = deleteTarget.panorama_url.match(
-          /panoramas\/(.+)$/
-        );
-        if (storagePathMatch && storagePathMatch[1]) {
-          await supabase.storage
-            .from("panoramas")
-            .remove([storagePathMatch[1]]);
-        }
-      }
+      // Files first: the storage rules need the room row to still exist.
+      await deleteRoomFiles(supabase, deleteTarget.id);
 
-      // 2. Delete raw frames for all captures associated with this project
-      const { data: captures } = await supabase
-        .from("captures")
-        .select("id")
-        .eq("project_id", deleteTarget.id);
-
-      if (captures && captures.length > 0) {
-        for (const capture of captures) {
-          const { data: files } = await supabase.storage
-            .from("raw-captures")
-            .list(capture.id);
-
-          if (files && files.length > 0) {
-            const filePaths = files.map((file) => `${capture.id}/${file.name}`);
-            await supabase.storage.from("raw-captures").remove(filePaths);
-          }
-        }
-      }
-
-      // 3. Delete the room row (this will cascade delete the capture rows if foreign keys are set up, 
-      // but we do it manually or let cascade handle it)
       const { error: delErr } = await supabase
         .from("projects")
         .delete()
@@ -240,6 +220,24 @@ export default function ProjectRoomsPage() {
     } finally {
       setDeleting(false);
     }
+  };
+
+  // Visitors can open the tour link only while the project is published.
+  const handleTogglePublish = async () => {
+    const next = !propertyProject.is_published;
+    setPublishing(true);
+    const { data, error: publishError } = await supabase
+      .from("property_projects")
+      .update({ is_published: next })
+      .eq("id", propertyProjectId)
+      .select("is_published")
+      .maybeSingle();
+    setPublishing(false);
+    if (publishError || !data) {
+      alert(`Could not ${next ? "publish" : "unpublish"}: ${publishError?.message || "no permission"}`);
+      return;
+    }
+    setPropertyProject((prev) => ({ ...prev, is_published: data.is_published }));
   };
 
   const handleRetryStitch = async (roomId) => {
@@ -323,6 +321,15 @@ export default function ProjectRoomsPage() {
                 <span className="rounded-full border border-white/10 bg-white/5 px-2.5 py-0.5 text-[11px] font-mono text-[#B9975B]">
                   {bhkStatus.summary}
                 </span>
+                <span
+                  className={`rounded-full border px-2.5 py-0.5 text-[11px] font-semibold ${
+                    propertyProject.is_published
+                      ? "border-emerald-500/30 bg-emerald-500/15 text-emerald-300"
+                      : "border-white/10 bg-white/5 text-white/60"
+                  }`}
+                >
+                  {propertyProject.is_published ? "Published" : "Private"}
+                </span>
               </div>
 
               <div className="mt-3 flex flex-wrap items-center gap-x-5 gap-y-1.5 text-sm text-white/40">
@@ -338,10 +345,10 @@ export default function ProjectRoomsPage() {
                     {propertyProject.location}
                   </span>
                 )}
-                {propertyProject.total_area_sqft && (
+                {enteredArea(propertyProject) && (
                   <span className="flex items-center gap-1.5">
                     <Ruler className="h-3.5 w-3.5" />
-                    {propertyProject.total_area_sqft.toLocaleString()} sq ft total
+                    {enteredArea(propertyProject).toLocaleString()} sq ft total
                   </span>
                 )}
               </div>
@@ -355,9 +362,32 @@ export default function ProjectRoomsPage() {
                 className="flex items-center gap-1.5 rounded-lg border border-[#B9975B]/40 bg-[#B9975B]/10 px-4 py-2.5 text-sm font-medium text-[#B9975B] transition-colors hover:bg-[#B9975B]/20"
               >
                 <Eye className="h-4 w-4" />
-                Live Flat Walkthrough
+                {propertyProject.is_published ? "View live tour" : "Preview tour"}
                 <ExternalLink className="h-3.5 w-3.5 opacity-60" />
               </a>
+
+              <button
+                type="button"
+                onClick={handleTogglePublish}
+                disabled={publishing || (!propertyProject.is_published && readyRooms.length === 0)}
+                title={
+                  propertyProject.is_published
+                    ? "Make this tour private again"
+                    : readyRooms.length === 0
+                      ? "You need at least one finished room first"
+                      : "Anyone with the link will be able to open this tour"
+                }
+                className="flex items-center gap-1.5 rounded-lg border border-white/15 bg-white/5 px-4 py-2.5 text-sm font-medium text-white/80 transition-colors hover:bg-white/10 hover:text-white disabled:opacity-40"
+              >
+                {publishing ? (
+                  <Loader2 className="h-4 w-4 animate-spin" />
+                ) : propertyProject.is_published ? (
+                  <EyeOff className="h-4 w-4" />
+                ) : (
+                  <Globe className="h-4 w-4" />
+                )}
+                {propertyProject.is_published ? "Unpublish" : "Publish"}
+              </button>
 
               <Link
                 href={`/admin/projects/${propertyProjectId}/rooms/new`}
@@ -379,7 +409,7 @@ export default function ProjectRoomsPage() {
         )}
 
         {/* ── WHOLE-FLAT ARCHITECTURAL FLOORPLAN SECTION ───────────── */}
-        {readyRooms.length > 0 && (
+        {FLOORPLANS_ENABLED && readyRooms.length > 0 && (
           <div className="mb-10 rounded-2xl border border-white/10 bg-white/[0.02] p-6">
             <div className="flex flex-wrap items-center justify-between gap-4 border-b border-white/5 pb-4 mb-6">
               <div className="flex items-center gap-3">
@@ -455,7 +485,7 @@ export default function ProjectRoomsPage() {
           <h2 className="text-sm font-medium text-white/60">
             Room Tours ({rooms.length})
           </h2>
-          {readyRooms.length > 0 && !floorplanSvg && (
+          {FLOORPLANS_ENABLED && readyRooms.length > 0 && !floorplanSvg && (
             <button
               type="button"
               onClick={() => setShowCompletionModal(true)}

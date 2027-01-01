@@ -134,29 +134,12 @@ export default function NewRoomPage() {
   const handleRetakeDelete = useCallback(async () => {
     if (!room) return;
     try {
-      // 1. Delete panorama
-      if (room.panorama_url) {
-        const match = room.panorama_url.match(/panoramas\/(.+)$/);
-        if (match && match[1]) {
-          await supabase.storage.from("panoramas").remove([match[1]]);
-        }
-      }
+      // Files first: the storage rules need the room row to still exist.
+      await deleteRoomFiles(supabase, room.id);
 
-      // 2. Delete raw frames
-      const { data: captures } = await supabase.from("captures").select("id").eq("project_id", room.id);
-      if (captures && captures.length > 0) {
-        for (const cap of captures) {
-          const { data: files } = await supabase.storage.from("raw-captures").list(cap.id);
-          if (files && files.length > 0) {
-            await supabase.storage.from("raw-captures").remove(files.map(f => `${cap.id}/${f.name}`));
-          }
-        }
-      }
-
-      // 3. Delete room
       await supabase.from("projects").delete().eq("id", room.id);
 
-      // 4. Reset to form to allow recapturing from scratch
+      // Reset to form to allow recapturing from scratch
       setRoom(null);
       setPhase("form");
       setTitle(""); // Reset title so they can start fresh
