@@ -166,9 +166,10 @@ function Director({ progress, parts, light, refs, onFrame, onLock }) {
     const aspect = size.width / size.height;
     // While the opening headline shows, the drawing moves aside for it.
     const aside = 1 - smooth(0.06, 0.17, p);
-    if (aspect > 1.2) { m.v[0] -= 2.9 * aside; m.v[3] -= 2.9 * aside; } else { m.v[2] += 3.4 * aside; m.v[5] += 3.4 * aside; }
+    const tall = Math.min(1, Math.max(0, (1.2 - aspect) / 0.6));
+    if (aspect > 1.55) { m.v[0] -= 2.9 * aside; m.v[3] -= 2.9 * aside; } else { const up = (1.5 + 1.9 * tall) * aside; m.v[2] += up; m.v[5] += up; }
     const outside = 1 - smooth(0.17, 0.3, p);
-    const back = (1 + 0.14 * aside) * THREE.MathUtils.lerp(1, Math.max(1, 5.0 / (Math.tan((38 * Math.PI) / 360) * aspect * 12.2)), outside);
+    const back = (1 + (aspect > 1.55 ? 0.14 : 0.14 + Math.min(0.7, 1.14 * (1 - tall))) * aside) * THREE.MathUtils.lerp(1, Math.max(1, 5.0 / (Math.tan((38 * Math.PI) / 360) * aspect * 12.2)), outside);
     let fov = m.v[6];
     if (aspect < 1.2) fov = THREE.MathUtils.lerp(Math.min(78, Math.max(fov, (2 * Math.atan(Math.tan(THREE.MathUtils.degToRad(27)) / aspect) * 180) / Math.PI)), fov, outside);
     if (Math.abs(camera.fov - fov) > 0.01) { camera.fov = fov; camera.updateProjectionMatrix(); }
