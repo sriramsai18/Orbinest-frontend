@@ -4,6 +4,7 @@ import { useMemo, useState } from "react";
 import { useRouter } from "next/navigation";
 import { AlertTriangle, Loader2 } from "lucide-react";
 import { createClient } from "@/lib/supabase/client";
+import { workspace } from "@/lib/workspace";
 import { BackLink, Page } from "@/components/ui/Page";
 
 const TYPES = [["Studio", "Studio"], ["1BHK", "1 BHK"], ["2BHK", "2 BHK"], ["3BHK", "3 BHK"], ["4BHK", "4 BHK"], ["Villa", "Villa"], ["Penthouse", "Penthouse"], ["Duplex", "Duplex"], ["Office", "Office"], ["Commercial", "Commercial"]];
@@ -27,12 +28,13 @@ export default function NewProjectPage() {
         name: form.name.trim(), property_type: form.type, client_name: form.client.trim() || null,
         location: form.location.trim() || null, total_area_sqft: parseInt(form.area, 10) || null,
       })
-      .select("id").single();
+      .select().single();
     if (insertError) {
       console.error("[new project]", insertError);
       setBusy(false);
       return setError("The project could not be saved. Check your connection and try again.");
     }
+    workspace.putProject(data);
     return router.push(`/admin/projects/${data.id}`);
   }
 
@@ -53,14 +55,14 @@ export default function NewProjectPage() {
             {TYPES.map(([value, label]) => (
               <label key={value} className="cursor-pointer">
                 <input type="radio" name="type" value={value} checked={form.type === value} onChange={() => setForm((f) => ({ ...f, type: value }))} className="peer sr-only" />
-                <span className="flex min-h-[44px] items-center rounded-full border border-alabaster/15 px-4 font-medium text-slate transition-colors hover:border-alabaster/40 peer-checked:border-accent peer-checked:bg-accent/10 peer-checked:text-alabaster peer-focus-visible:outline peer-focus-visible:outline-2 peer-focus-visible:outline-alabaster">{label}</span>
+                <span className="flex min-h-[44px] items-center rounded-full border border-alabaster/15 px-4 font-medium text-slate hover:border-alabaster/40 peer-checked:border-accent peer-checked:bg-accent/10 peer-checked:text-alabaster peer-focus-visible:outline peer-focus-visible:outline-2 peer-focus-visible:outline-alabaster">{label}</span>
               </label>
             ))}
           </div>
         </fieldset>
         <div className="grid gap-6 sm:grid-cols-2">
           <div>
-            <label htmlFor="client" className="label">Client <span className="font-normal text-slate">(only your team sees this)</span></label>
+            <label htmlFor="client" className="label">Client <span className="font-normal text-slate">(only you see this)</span></label>
             <input {...field("client")} type="text" autoComplete="off" />
           </div>
           <div>

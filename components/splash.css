@@ -1,6 +1,7 @@
 /* Everything is measured in --u, 1/380 of the artwork's width, so it stays in
    proportion on any screen. Only transform and opacity move. */
 .splash {
+  --splash-font: ui-sans-serif, system-ui, sans-serif, "Apple Color Emoji", "Segoe UI Emoji", "Segoe UI Symbol", "Noto Color Emoji"; /* the device's own interface font, as on the first version */
   --s: min(72vw, 480px, 78svh);
   --u: calc(var(--s) / 380);
   position: fixed; inset: 0; z-index: 9999; display: grid; place-items: center; overflow: hidden;
@@ -34,13 +35,13 @@
 
 .splash-name {
   position: absolute; left: 50%; top: 50%; display: flex; transform: translate(-50%, calc(-50% + 40 * var(--u))); margin: 0;
-  font-size: calc(43 * var(--u)); font-weight: 300; line-height: 1; letter-spacing: 0.34em; padding-left: 0.34em; color: #fff;
+  font: 300 calc(42 * var(--u)) / 1 var(--splash-font); letter-spacing: 0.45em; padding-left: 0.45em; color: #fff;
 }
 .splash-name span, .splash-name b, .splash-line { will-change: transform, opacity; animation: splash-letter 0.75s cubic-bezier(0.22, 1, 0.36, 1) both; }
 .splash-name span { display: block; text-shadow: 0 0.04em 0.3em rgba(9, 9, 11, 0.75); animation-delay: calc(1.15s + var(--i) * 55ms); }
-.splash-name b { position: absolute; right: -0.16em; top: -0.2em; font-weight: 500; font-size: 0.78em; letter-spacing: 0; color: #f97316; animation-delay: 1.65s; }
+.splash-name b { position: absolute; right: -0.16em; top: -0.2em; font-weight: 500; font-size: 0.76em; letter-spacing: 0; color: #f97316; animation-delay: 1.65s; }
 .splash-line {
-  position: absolute; left: 50%; top: 50%; margin: 0; white-space: nowrap; color: #f4f4f5; font-size: max(12px, calc(13 * var(--u))); letter-spacing: 0.2em;
+  position: absolute; left: 50%; top: 50%; margin: 0; white-space: nowrap; color: #f4f4f5; font: 300 max(12px, calc(13 * var(--u))) / 1.5 var(--splash-font); letter-spacing: 0.45em; padding-left: 0.45em;
   translate: -50% calc(74 * var(--u)); text-shadow: 0 1px 10px #09090b; animation-delay: 1.75s;
 }
 @keyframes splash-letter { from { transform: translateY(0.5em); opacity: 0; } to { transform: none; opacity: 1; } }

@@ -120,7 +120,7 @@ export default function CaptureStudio({ room: firstRow, projectName, onLeave, on
         const el = dotRefs.current.get(point.id);
         if (!el) return;
         const at = inPicture(point, aim, focal), seen = at.depth > 0.2 && Math.abs(at.left) < w / 2 + 40 && Math.abs(at.top) < h / 2 + 40;
-        el.style.visibility = seen && !s.photos.has(point.id) ? "visible" : "hidden";
+        el.style.visibility = seen ? "visible" : "hidden";
         if (seen) el.style.transform = `translate3d(${(w / 2 + at.left).toFixed(1)}px, ${(h / 2 + at.top).toFixed(1)}px, 0)`;
       });
       if (arrowRef.current) {
@@ -163,13 +163,14 @@ export default function CaptureStudio({ room: firstRow, projectName, onLeave, on
           {cameraOn && (
             <>
               {points.map((point) => (
-                <i key={point.id} ref={(el) => { if (el) dotRefs.current.set(point.id, el); else dotRefs.current.delete(point.id); }} className="cap-target" data-next={point.id === studio.targetId || undefined} style={{ visibility: "hidden" }} />
+                <i key={point.id} ref={(el) => { if (el) dotRefs.current.set(point.id, el); else dotRefs.current.delete(point.id); }} className="cap-target" data-next={point.id === studio.targetId || undefined} data-done={photos.has(point.id) || undefined} style={{ visibility: "hidden" }} />
               ))}
               <svg className="cap-sight" viewBox="0 0 80 80" aria-hidden="true">
                 <circle cx="40" cy="40" r="34" />
+                <path d="M40 2v8M40 70v8M2 40h8M70 40h8" />
                 <circle ref={holdRing} cx="40" cy="40" r="34" pathLength="1" className="cap-hold" />
               </svg>
-              <svg ref={arrowRef} className="cap-arrow" viewBox="0 0 240 240" aria-hidden="true" style={{ visibility: "hidden" }}><path d="M202 106l20 14-20 14" /></svg>
+              <svg ref={arrowRef} className="cap-arrow" viewBox="0 0 240 240" aria-hidden="true" style={{ visibility: "hidden" }}><path d="M206 108l13 12-13 12" /></svg>
               <div className="cap-flash" data-on={studio.flash || undefined} />
             </>
           )}

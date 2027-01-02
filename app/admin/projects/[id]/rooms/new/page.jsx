@@ -5,11 +5,12 @@ import dynamic from "next/dynamic";
 import { useParams, useRouter, useSearchParams } from "next/navigation";
 import { AlertTriangle, Camera, Loader2 } from "lucide-react";
 import { createClient } from "@/lib/supabase/client";
+import { workspace } from "@/lib/workspace";
 import { deleteRoomFiles } from "@/lib/deleteRoomFiles";
 import { BHK_CONFIGS } from "@/lib/floorplanComposer";
 import { BackLink, Page } from "@/components/ui/Page";
 
-const Opening = () => <div role="status" className="fixed inset-0 flex items-center justify-center gap-3 bg-obsidian text-sm text-slate"><Loader2 className="h-5 w-5 animate-spin" />Opening the camera screen</div>;
+const Opening = () => <div role="status" className="fixed inset-0 z-50 flex items-center justify-center gap-3 bg-obsidian text-sm text-slate"><Loader2 className="h-5 w-5 animate-spin" />Opening the camera screen</div>;
 const CaptureStudio = dynamic(() => import("@/components/capture/CaptureStudio"), { ssr: false, loading: Opening });
 
 const STYLES = ["Modern", "Minimalist", "Scandinavian", "Industrial", "Bohemian", "Classic", "Contemporary", "Coastal"];
@@ -34,7 +35,9 @@ function NewRoom() {
   const back = `/admin/projects/${projectId}`;
 
   useEffect(() => {
-    supabase.from("property_projects").select("*").eq("id", projectId).maybeSingle().then(({ data }) => setProject(data));
+    const known = workspace.get().projects.find((p) => p.id === projectId); // there already when coming from the project page
+    if (known) setProject(known);
+    else supabase.from("property_projects").select("*").eq("id", projectId).maybeSingle().then(({ data }) => setProject(data || {}));
     if (!wanted) return;
     supabase.from("projects").select("*").eq("id", wanted).eq("property_project_id", projectId).maybeSingle()
       .then(({ data }) => (data ? setRoom((r) => r || data) : setError("That room was not found.")));
@@ -88,10 +91,11 @@ function NewRoom() {
         <div>
           <label htmlFor="title" className="label">Room</label>
           <input id="title" type="text" value={title} onChange={(e) => setTitle(e.target.value)} placeholder="Living room" autoComplete="off" disabled={busy} className="field" />
+          {!project && <div className="mt-3 h-[44px]" /> /* keeps the place of the suggestions */}
           {ideas.length > 0 && (
             <div className="mt-3 flex flex-wrap gap-2">
               {ideas.map((idea) => (
-                <button key={idea} type="button" aria-pressed={title === idea} onClick={() => setTitle(idea)} className={`min-h-[44px] rounded-full border px-4 transition-colors ${title === idea ? "border-accent bg-accent/10" : "border-alabaster/15 text-slate hover:border-alabaster/40"}`}>{idea}</button>
+                <button key={idea} type="button" aria-pressed={title === idea} onClick={() => setTitle(idea)} className={`min-h-[44px] rounded-full border px-4 ${title === idea ? "border-accent bg-accent/10" : "border-alabaster/15 text-slate hover:border-alabaster/40"}`}>{idea}</button>
               ))}
             </div>
           )}

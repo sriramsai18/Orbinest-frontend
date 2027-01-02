@@ -71,6 +71,7 @@
 .pv-still .pv-links { justify-content: flex-start; margin-top: 1.8rem; }
 
 .pv-footer { position: relative; padding: 2rem clamp(1.25rem, 5vw, 5rem) 2.4rem; font-size: var(--text-xs); line-height: 1.6; color: #a1a1aa; }
+.pv-footer-logo { display: block; width: clamp(13rem, 20vw, 20rem); height: auto; margin: 0 0 1.6rem -0.3rem; color: #f4f4f5; }
 .pv-footer p + p { margin-top: 0.4rem; max-width: 80ch; }
 .pv-footer a { text-decoration: underline; text-underline-offset: 3px; }
 

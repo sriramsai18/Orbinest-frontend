@@ -1,7 +1,7 @@
 "use client";
 
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { AlertTriangle, Loader2, MapPin, Trash2 } from "lucide-react";
+import { AlertTriangle, List, Loader2, MapPin, Trash2, X } from "lucide-react";
 import { usePanoramaEngine } from "@/hooks/usePanoramaEngine.js";
 import { createClient } from "@/lib/supabase/client";
 import HotspotModal from "@/components/HotspotModal";
@@ -55,6 +55,19 @@ export default function Admin360Editor({
   const [isSaving, setIsSaving] = useState(false);
   const [saveError, setSaveError] = useState(null);
   const [deletingId, setDeletingId] = useState(null);
+  const [listOpen, setListOpen] = useState(false);
+  const [current, setCurrent] = useState(null);
+
+  // On a wide screen the list starts open, because it covers little of the room.
+  useEffect(() => { if (!quiet && window.matchMedia("(min-width: 1024px)").matches) setListOpen(true); }, [quiet]);
+
+  /** Turns the room towards a material and opens its note. */
+  const show = (hotspot) => {
+    setCurrent(hotspot.id);
+    focusOn(hotspot.pitch, hotspot.yaw);
+    hotspotElsRef.current.forEach((el, id) => { const note = el.querySelector("details"); if (note) note.open = id === hotspot.id; });
+    if (!window.matchMedia("(min-width: 768px)").matches) setListOpen(false);
+  };
 
   // Mirror hotspots into a ref so the RAF subscription doesn't have to
   // resubscribe every time a hotspot is added or removed.
@@ -63,7 +76,7 @@ export default function Admin360Editor({
     hotspotsRef.current = hotspots;
   }, [hotspots]);
 
-  const { isLoading, error, subscribeFrame, redraw, project, raycastAtClient } =
+  const { isLoading, error, subscribeFrame, redraw, project, raycastAtClient, focusOn } =
     usePanoramaEngine({ containerRef, panoramaUrl, previewUrl });
 
   // Keep hotspot pins positioned in real time.
@@ -247,7 +260,29 @@ export default function Admin360Editor({
         </div>
       )}
 
-      {saveError && !modalOpen && <p role="alert" className="notice glass absolute inset-x-4 top-4 z-10 mx-auto max-w-[34em]"><AlertTriangle />{saveError}</p>}
+      {!quiet && !error && !isLoading && (
+        <>
+          <button type="button" onClick={() => setListOpen((v) => !v)} aria-expanded={listOpen} aria-controls="materials" className="glass absolute z-[16] flex min-h-[44px] items-center gap-2 rounded-full px-4 font-medium" style={{ right: "var(--safe-right)", top: "calc(var(--safe-top) + 3.6rem)" }}>
+            {listOpen ? <X className="h-4 w-4" /> : <List className="h-4 w-4" />}Materials<span className="mono text-slate">{hotspots.length}</span>
+          </button>
+          <aside id="materials" aria-label="Materials in this room" data-open={listOpen || undefined} className="studio-list glass">
+            {hotspots.length === 0 ? <p className="px-4 py-4 text-slate">No materials named yet</p> : (
+              <ul className="py-1.5">
+                {hotspots.map((hotspot) => (
+                  <li key={hotspot.id} className="group relative flex items-center">
+                    <button type="button" onClick={() => show(hotspot)} aria-current={current === hotspot.id || undefined} className="flex min-h-[48px] min-w-0 flex-1 flex-col justify-center py-2 pl-4 text-left">
+                      <span className="w-full truncate font-medium">{hotspot.title}</span>{hotspot.tag && <span className="w-full truncate text-xs text-slate">{hotspot.tag}</span>}
+                    </button>
+                    <button type="button" onClick={() => handleDeleteHotspot(hotspot.id)} disabled={deletingId === hotspot.id} aria-label={`Remove ${hotspot.title}`} className="flex h-11 w-11 shrink-0 items-center justify-center text-slate hover:text-accent">{deletingId === hotspot.id ? <Loader2 className="h-4 w-4 animate-spin" /> : <Trash2 className="h-4 w-4" />}</button>
+                  </li>
+                ))}
+              </ul>
+            )}
+          </aside>
+        </>
+      )}
+
+      {saveError && !modalOpen && <p role="alert" className="notice glass absolute inset-x-4 top-20 z-10 mx-auto max-w-[34em]"><AlertTriangle />{saveError}</p>}
 
       {isLoading && <p role="status" className="absolute inset-0 z-20 flex items-center justify-center gap-3 bg-obsidian text-slate"><Loader2 className="h-5 w-5 animate-spin" />Loading the room</p>}
       {error && <p role="alert" className="absolute inset-0 z-20 flex flex-col items-center justify-center gap-3 bg-obsidian px-6 text-center"><AlertTriangle className="h-6 w-6 text-accent" />{error}</p>}

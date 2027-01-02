@@ -17,11 +17,10 @@ export async function POST(request, { params }) {
   const { data: { user } } = await supabase.auth.getUser();
   if (!user) return NextResponse.json({ error: "Sign in again to continue." }, { status: 401 });
 
-  // Row rules only return captures of the caller's own organization.
+  // Row rules only return captures the caller owns.
   const { data: capture } = await supabase
-    .from("captures").select("id, project_id, status, user_id, frames").eq("id", id).maybeSingle();
+    .from("captures").select("id, project_id, status, frames").eq("id", id).eq("user_id", user.id).maybeSingle();
   if (!capture) return NextResponse.json({ error: "This capture was not found." }, { status: 404 });
-  if (capture.user_id !== user.id) return NextResponse.json({ error: "Only the person who took these photos can send them." }, { status: 403 });
   if (["stitching", "processing", "completed", "complete"].includes(capture.status)) {
     return NextResponse.json({ status: capture.status }, { status: 202 });
   }
@@ -44,7 +43,7 @@ export async function POST(request, { params }) {
     return NextResponse.json({ error: "No photos were sent with this capture." }, { status: 400 });
   }
 
-  const problem = await queueCapture(capture, list.length ? { frames: list, frame_count: list.length } : {});
+  const problem = await queueCapture(capture, user.id, list.length ? { frames: list, frame_count: list.length } : {});
   if (problem) {
     console.error("[trigger-stitch]", problem);
     return NextResponse.json({ error: "The room could not be queued. Try again." }, { status: 500 });

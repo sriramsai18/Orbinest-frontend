@@ -1,17 +1,17 @@
-import Link from "next/link";
 import { ArrowLeft } from "lucide-react";
+import Go from "@/components/ui/Go";
 
 /** The frame of every dashboard page. */
 export function Page({ narrow = false, children }) {
   return (
-    <div className="min-h-[100svh] bg-obsidian text-sm text-alabaster" style={{ padding: "max(2rem, env(safe-area-inset-top)) var(--safe-right) max(3rem, env(safe-area-inset-bottom)) var(--safe-left)" }}>
+    <div className="min-h-[calc(100svh-3.5rem)] bg-obsidian text-sm text-alabaster" style={{ padding: "clamp(1.25rem, 2.5vw, 2.25rem) var(--safe-right) max(3rem, env(safe-area-inset-bottom)) var(--safe-left)" }}>
       <div className={`mx-auto px-1 sm:px-4 ${narrow ? "max-w-[44em]" : "max-w-[92em]"}`}>{children}</div>
     </div>
   );
 }
 
 export function BackLink({ href, children }) {
-  return <Link href={href} className="btn btn-text -ml-2 mb-4"><ArrowLeft />{children}</Link>;
+  return <Go href={href} className="btn btn-text -ml-2 mb-3"><ArrowLeft />{children}</Go>;
 }
 
 /** A short fact in a pill, for example the type of home. */

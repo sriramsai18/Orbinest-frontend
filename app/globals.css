@@ -59,17 +59,21 @@ h1, h2, h3 { text-wrap: balance; }
   .status-dot[data-ready] { padding: 0.5em 0.85em 0.5em 0.7em; }
   .status-dot[data-ready] i { background: var(--accent); box-shadow: 0 0 0 3px rgba(249, 115, 22, 0.2), 0 0 10px 1px rgba(249, 115, 22, 0.75); }
 
+  /* What changes on hover is a layer that fades in, so no frame has to repaint the button. */
   .btn {
-    display: inline-flex; align-items: center; justify-content: center; gap: 0.5em; min-height: 44px; padding: 0.5em 1.35em;
+    position: relative; isolation: isolate; display: inline-flex; align-items: center; justify-content: center; gap: 0.5em; min-height: 44px; padding: 0.5em 1.35em;
     border-radius: 999px; border: 1px solid transparent; font-size: var(--text-sm); font-weight: 600; line-height: 1.2; text-align: center;
-    transition: background-color 0.2s, border-color 0.2s, color 0.2s;
+    transition: transform 0.18s cubic-bezier(0.22, 1, 0.36, 1); -webkit-tap-highlight-color: transparent;
   }
+  .btn::after { content: ""; position: absolute; inset: -1px; z-index: -1; border-radius: inherit; opacity: 0; transition: opacity 0.18s; }
+  .btn:not(:disabled):hover::after { opacity: 1; }
+  .btn:not(:disabled):active { transform: scale(0.97); }
   .btn:disabled { opacity: 0.45; cursor: not-allowed; }
   .btn > svg { width: 1.15em; height: 1.15em; flex: none; }
   .btn-primary { background: var(--accent); color: var(--obsidian); }
-  .btn-primary:not(:disabled):hover { background: var(--accent-down); }
+  .btn-primary::after { background: var(--accent-down); }
   .btn-quiet { background: rgba(244, 244, 245, 0.05); border-color: rgba(244, 244, 245, 0.16); color: var(--alabaster); }
-  .btn-quiet:not(:disabled):hover { border-color: var(--accent); }
+  .btn-quiet::after { border: 1px solid var(--accent); }
   .btn-text { min-height: 44px; padding-inline: 0.5em; color: var(--slate); font-weight: 500; }
   .btn-text:not(:disabled):hover { color: var(--alabaster); }
 

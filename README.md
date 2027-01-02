@@ -32,27 +32,14 @@ Run the files in `supabase/migrations/` in the Supabase SQL editor in this order
 
 1. `0001_init_livnest_tours.sql` (first, because `0000` uses what it creates)
 2. `0000_sql_editor.sql`
-3. `0002` to `0015`, in number order
+3. `0002` to `0016`, in number order
 
-Everyone who uses the dashboard belongs to one organization and sees only its
-projects. Tours are private until someone presses **Publish**.
+Everyone signs in with their own account and owns the projects, rooms and captures
+they make (`user_id = auth.uid()`). Nobody sees anyone else's. Tours are private until
+their owner presses **Publish**.
 
-To add a company, create its user under Authentication in Supabase, then run:
-
-```sql
-with org as (
-  insert into public.organizations (name) values ('Company name') returning id
-)
-insert into public.organization_members (user_id, organization_id)
-select '<auth-user-uuid>', id from org;
-```
-
-To add another person to a company:
-
-```sql
-insert into public.organization_members (user_id, organization_id)
-select '<auth-user-uuid>', id from public.organizations where name = 'Company name';
-```
+There is no sign-up page. Add a person under Authentication in Supabase, and turn
+off "Allow new users to sign up" there if only people you add should get in.
 
 ## Pages
 
@@ -61,7 +48,7 @@ select '<auth-user-uuid>', id from public.organizations where name = 'Company na
 | `/` | Home page: a plan that grows into a furnished room as you scroll |
 | `/demo` | A computer-made sample flat |
 | `/login` | Client login |
-| `/admin/projects` | Projects and rooms of your organization |
+| `/admin/projects` | Your projects and rooms |
 | `/admin/projects/<project>/rooms/new` | Capture and stitching on one screen |
 | `/projects/<project or room>` | The tour a client opens |
 
@@ -77,6 +64,8 @@ select '<auth-user-uuid>', id from public.organizations where name = 'Company na
 | `worker/` | Runs the stitcher and reports back |
 | `hooks/usePanoramaEngine.js` | The 360° viewer behind tours and the material editor |
 | `components/pavilion/`, `public/pavilion/` | The home page room |
+| `components/ui/`, `lib/workspace.js` | Dashboard parts, and your projects kept in memory between pages |
+| `components/Logo.jsx` | The logo, for the footer only |
 | `components/viewer/`, `lib/viewer/` | The sample flat |
 | `lib/deleteRoomFiles.js` | Deletes a room's files before its row |
 | `supabase/migrations/` | Tables, access rules and the stitch queue |

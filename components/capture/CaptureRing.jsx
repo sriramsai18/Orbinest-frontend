@@ -34,11 +34,11 @@ function CaptureRing({ points, ring, isOn, targetId, aimRef, big, label }) {
         return (
           <g key={point.id} className="cap-dot" data-on={isOn(point, i) || undefined} data-target={(!ring && point.id === targetId) || undefined}
             style={{ transform: `translate(${x.toFixed(2)}px, ${y.toFixed(2)}px)`, transitionDelay: `${i * 9}ms` }}>
-            <circle r={ring ? 1.9 : 2.3} />
+            <circle r={ring ? 1.3 : point.id === targetId ? 2 : 1.4} />
           </g>
         );
       })}
-      <g ref={aimRef} className="cap-aim"><circle r="5" /><path d="M0 -7.5V-4M0 7.5V4M-7.5 0H-4M7.5 0H4" /></g>
+      <g ref={aimRef} className="cap-aim"><circle r="4.6" /><path d="M0 -7.4V-4.6M0 7.4V4.6M-7.4 0H-4.6M7.4 0H4.6" /></g>
       <text x="50" y="51" className="cap-ring-number">{big}</text>
     </svg>
   );

@@ -24,7 +24,7 @@ export default function RestitchButton({ projectId, backUrl }) {
 
   return (
     <>
-      <button type="button" onClick={() => setAsking(true)} className="btn btn-text"><RefreshCw />Stitch Again</button>
+      <button type="button" onClick={() => setAsking(true)} className="btn btn-text !px-3"><RefreshCw /><span className="max-sm:sr-only">Stitch Again</span></button>
       <ConfirmModal
         open={asking} loading={busy} title="Stitch this room again?" message="The same photos are used. Visitors cannot open the room until it is finished."
         confirmLabel="Stitch Again" cancelLabel="Keep It" onConfirm={restitch} onCancel={() => !busy && setAsking(false)}

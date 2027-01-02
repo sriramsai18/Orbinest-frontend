@@ -10,6 +10,7 @@ import { openingPlan, shotAt } from "./choreography";
 import { showFirstFrame } from "@/lib/firstFrame";
 import { clock, kelvin, smooth, solar } from "@/lib/pavilion/daylight";
 import { EYE, MATERIALS, RADAR } from "@/lib/pavilion/plan";
+import Logo from "@/components/Logo";
 import "./pavilion.css";
 
 const PavilionScene = dynamic(() => import("./Scene"), { ssr: false });
@@ -210,6 +211,7 @@ export default function HomePavilion() {
         </main>
       )}
       <footer className="pv-footer">
+        <Logo className="pv-footer-logo" />
         <p>© {new Date().getFullYear()} Orbinest, Hyderabad</p>
         <p>The Living Pavilion was modelled on a computer. Plant model by Rico Cilliers (CC0) and Eric Chadwick, © Darmstadt Graphics Group GmbH (<a href="https://creativecommons.org/licenses/by/4.0/">CC BY 4.0</a>), simplified.</p>
       </footer>

@@ -10,7 +10,7 @@ const UUID = /^[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}$/i;
  * Server-side upload endpoint that validates authentication and
  * uploads frames to Supabase Storage using the service-role client
  * (bypassing storage RLS) after confirming that the room belongs to the
- * caller's organization and that the capture is not someone else's.
+ * caller and that the capture is not someone else's.
  *
  * Body: FormData with:
  *   - projectId: string (the room)
@@ -48,33 +48,34 @@ export async function POST(request) {
     const metadata = metadataStr ? JSON.parse(metadataStr) : {};
     const path = `${captureId.toLowerCase()}/${String(index).padStart(3, "0")}.jpg`;
 
-    // Row rules only return rooms of the caller's own organization.
+    // Row rules only return rooms the caller owns.
     const { data: room, error: roomError } = await supabase
       .from("projects")
       .select("id")
       .eq("id", projectId)
+      .eq("user_id", user.id)
       .maybeSingle();
     if (roomError) {
       return NextResponse.json({ error: "Orbinest could not be reached. Try again." }, { status: 503 });
     }
     if (!room) {
-      return NextResponse.json({ error: "This room belongs to another studio." }, { status: 403 });
+      return NextResponse.json({ error: "This room belongs to another account." }, { status: 403 });
     }
 
     // The capture row is written after the photos, so normally there is none
     // yet. If there is one, it must be for this room. Checked with the
-    // service role because other organizations' captures are hidden from us.
+    // service role because other people's captures are hidden from us.
     const adminClient = createAdminClient();
     const { data: existing, error: existingError } = await adminClient
       .from("captures")
-      .select("project_id")
+      .select("project_id, user_id")
       .eq("id", captureId)
       .maybeSingle();
     if (existingError) {
       return NextResponse.json({ error: "Orbinest could not be reached. Try again." }, { status: 503 });
     }
-    if (existing && existing.project_id !== room.id) {
-      return NextResponse.json({ error: "This room belongs to another studio." }, { status: 403 });
+    if (existing && (existing.project_id !== room.id || existing.user_id !== user.id)) {
+      return NextResponse.json({ error: "This room belongs to another account." }, { status: 403 });
     }
 
     // Convert Web File to Buffer to guarantee binary data is transmitted.

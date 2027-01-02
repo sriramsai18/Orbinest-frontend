@@ -6,7 +6,7 @@ const SLOW_MS = 12_000, FAST_MS = 4_000;
 
 /**
  * Calls `onRow` with each room that changes, as it changes (Supabase Realtime).
- * Row rules apply, so a studio only ever hears about its own rooms.
+ * Row rules apply, so people only ever hear about their own rooms.
  *
  * If the live connection is missing or drops, `refresh` is called on a timer
  * instead, so the page keeps up either way.

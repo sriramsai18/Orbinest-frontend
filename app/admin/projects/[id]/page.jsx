@@ -1,39 +1,54 @@
 "use client";
 
-import { useCallback, useEffect, useMemo, useState } from "react";
+import { useMemo, useState } from "react";
 import Link from "next/link";
 import { useParams } from "next/navigation";
 import { AlertTriangle, Check, Copy, Download, ExternalLink, EyeOff, Globe, Loader2, MapPin, Plus, RefreshCw, Ruler, Trash2, User } from "lucide-react";
-import { createClient } from "@/lib/supabase/client";
 import { deleteRoomFiles } from "@/lib/deleteRoomFiles";
-import { useLiveRows } from "@/hooks/useLiveRows";
+import { workspace } from "@/lib/workspace";
+import { useWorkspace } from "@/hooks/useWorkspace";
 import ConfirmModal from "@/components/ConfirmModal";
-import StatusDot from "@/components/ui/StatusDot";
+import Cover, { turnWithMouse } from "@/components/ui/Cover";
+import { StatusPill, StitchBar } from "@/components/ui/RoomStatus";
 import { BackLink, Page, Tag } from "@/components/ui/Page";
+import Go from "@/components/ui/Go";
 import { composeFlatFloorplan, enteredArea, FLOORPLANS_ENABLED, getBhkCompletionStatus } from "@/lib/floorplanComposer";
 import { isStitched, needsReview } from "@/lib/roomStatus";
-import { stageLabel } from "@/lib/stitchStages";
 
-/** Progress of a room that is being stitched. */
-function Progress({ room }) {
-  const percent = room.status === "processing" ? room.progress || 0 : 0;
+const HEADER = "h-[clamp(13rem,40svh,27rem)]";
+const GRID = "grid grid-cols-[repeat(auto-fill,minmax(min(100%,20em),1fr))] gap-4 sm:gap-5";
+
+/** The picture of a room, or how far it has got. */
+function RoomPicture({ room }) {
+  const done = isStitched(room), percent = room.status === "processing" && room.stage !== "queued" ? room.progress || 0 : null;
   return (
-    <div className="flex h-full flex-col items-center justify-center gap-2 p-4 text-center">
-      <svg viewBox="0 0 48 48" className="h-14 w-14 -rotate-90" aria-hidden="true">
-        <circle cx="24" cy="24" r="20" fill="none" stroke="currentColor" strokeWidth="3" className="text-alabaster/10" />
-        <circle cx="24" cy="24" r="20" fill="none" stroke="currentColor" strokeWidth="3" strokeLinecap="round" pathLength="100" strokeDasharray={`${percent} 100`} className="text-accent transition-[stroke-dasharray] duration-500" />
-      </svg>
-      <p role="status" className="text-slate">{room.status === "capturing" ? "Waiting for photos" : `${stageLabel(room.stage || "queued")}${percent ? `, ${percent}%` : ""}`}</p>
-    </div>
+    <Cover room={done ? room : undefined} alt={done ? `360° picture of ${room.title}` : ""} className="aspect-[16/10]">
+      {percent !== null && <p aria-hidden="true" className="mono absolute left-4 top-3 text-3xl font-medium tracking-[-0.05em]">{percent}%</p>}
+      {room.status === "processing" && <div className="absolute inset-x-0 bottom-0"><StitchBar room={room} /></div>}
+      <StatusPill room={room} percent={false} className="absolute bottom-3 right-3" />
+    </Cover>
+  );
+}
+
+/** Same boxes as the real page, so nothing jumps when the project arrives. */
+function Bones() {
+  return (
+    <Page>
+      <div role="status" aria-label="Loading the project">
+        <div className="bone mb-3 h-11 w-28" />
+        <div className={`bone !rounded-2xl ${HEADER}`} />
+        <div className="my-5 flex min-h-[44px] justify-end gap-2"><div className="bone w-36 !rounded-full" /><div className="bone w-32 !rounded-full" /></div>
+        <div className={GRID}>{[0, 1, 2].map((i) => <div key={i} className="bone aspect-[16/10] !rounded-2xl" />)}</div>
+      </div>
+    </Page>
   );
 }
 
 export default function ProjectRoomsPage() {
   const { id: projectId } = useParams();
-  const supabase = useMemo(() => createClient(), []);
-  const [project, setProject] = useState(null);
-  const [rooms, setRooms] = useState([]);
-  const [loading, setLoading] = useState(true);
+  const { supabase, loaded, projects, rooms: all } = useWorkspace();
+  const project = projects.find((p) => p.id === projectId);
+  const rooms = useMemo(() => all.filter((r) => r.property_project_id === projectId), [all, projectId]);
   const [problem, setProblem] = useState(null);
   const [copied, setCopied] = useState(false);
   const [publishing, setPublishing] = useState(false);
@@ -41,25 +56,7 @@ export default function ProjectRoomsPage() {
   const [ask, setAsk] = useState(null); // { kind: "delete" | "restitch", room }
   const [busy, setBusy] = useState(false);
 
-  const loadRooms = useCallback(async () => {
-    const { data, error } = await supabase.from("projects").select("*").eq("property_project_id", projectId).order("created_at", { ascending: false });
-    if (error) setProblem("The rooms could not be loaded. Refresh the page to try again.");
-    else setRooms(data || []);
-  }, [supabase, projectId]);
-
-  useEffect(() => {
-    (async () => {
-      const [{ data }] = await Promise.all([supabase.from("property_projects").select("*").eq("id", projectId).maybeSingle(), loadRooms()]);
-      setProject(data);
-      setLoading(false);
-    })();
-  }, [supabase, projectId, loadRooms]);
-
-  useLiveRows({
-    supabase, filter: `property_project_id=eq.${projectId}`, active: rooms.some((r) => ["processing", "capturing"].includes(r.status)),
-    onRow: (row) => setRooms((all) => all.map((r) => (r.id === row.id ? { ...r, ...row } : r))), refresh: loadRooms,
-  });
-
+  const cover = rooms.find((r) => r.status === "ready") || rooms.find(isStitched);
   const ready = useMemo(() => rooms.filter((r) => r.status === "ready"), [rooms]);
   const summary = useMemo(() => getBhkCompletionStatus(project?.property_type, rooms).summary, [project?.property_type, rooms]);
   const plan = useMemo(() => {
@@ -75,7 +72,7 @@ export default function ProjectRoomsPage() {
     const { data, error } = await supabase.from("property_projects").update({ is_published: next }).eq("id", projectId).select("is_published").maybeSingle();
     setPublishing(false);
     if (error || !data) return setProblem(next ? "The tour could not be published. Try again." : "The tour is still public. Try again.");
-    return setProject((p) => ({ ...p, is_published: data.is_published }));
+    return workspace.putProject({ id: projectId, is_published: data.is_published });
   };
 
   const copyLink = async () => {
@@ -92,7 +89,7 @@ export default function ProjectRoomsPage() {
     setProblem(null);
     const response = await fetch(`/api/projects/${room.id}/retry-stitch`, { method: "POST" }).catch(() => null);
     if (!response?.ok) return setProblem((await response?.json().catch(() => null))?.error || "Orbinest could not be reached. Try again.");
-    return setRooms((all) => all.map((r) => (r.id === room.id ? { ...r, status: "processing", stage: "queued", progress: 0, error_message: null } : r)));
+    return workspace.putRoom({ id: room.id, status: "processing", stage: "queued", progress: 0, error_message: null });
   };
 
   const confirmed = async () => {
@@ -105,7 +102,7 @@ export default function ProjectRoomsPage() {
         await deleteRoomFiles(supabase, ask.room.id);
         const { error } = await supabase.from("projects").delete().eq("id", ask.room.id);
         if (error) throw error;
-        setRooms((all) => all.filter((r) => r.id !== ask.room.id));
+        workspace.dropRoom(ask.room.id);
       } catch (err) {
         console.error("[room] delete", err);
         setProblem(`${ask.room.title} could not be deleted. Try again.`);
@@ -121,7 +118,7 @@ export default function ProjectRoomsPage() {
     const data = await response?.json().catch(() => null);
     setDrawing(false);
     if (!response?.ok) return setProblem("The floor plan could not be drawn. Try again.");
-    return setProject((p) => ({ ...p, floorplan_svg: data.floorplan_svg }));
+    return workspace.putProject({ id: projectId, floorplan_svg: data.floorplan_svg });
   };
   const downloadPlan = () => {
     const url = URL.createObjectURL(new Blob([plan], { type: "image/svg+xml;charset=utf-8" }));
@@ -129,13 +126,13 @@ export default function ProjectRoomsPage() {
     URL.revokeObjectURL(url);
   };
 
-  if (loading) return <div role="status" className="flex min-h-[100svh] items-center justify-center gap-3 bg-obsidian text-sm text-slate"><Loader2 className="h-5 w-5 animate-spin" />Loading the project</div>;
+  if (!project && !loaded) return <Bones />;
   if (!project) {
     return (
       <Page narrow>
         <BackLink href="/admin/projects">Projects</BackLink>
         <h1 className="text-2xl font-medium">Project not found</h1>
-        <p className="mt-2 text-slate">It may have been deleted, or it belongs to another studio.</p>
+        <p className="mt-2 text-slate">It may have been deleted, or it belongs to another account.</p>
       </Page>
     );
   }
@@ -143,34 +140,40 @@ export default function ProjectRoomsPage() {
   return (
     <Page>
       <BackLink href="/admin/projects">Projects</BackLink>
-      <header className="mb-8 flex flex-wrap items-end justify-between gap-x-8 gap-y-5">
-        <div className="min-w-0">
-          <h1 className="text-2xl font-medium tracking-[-0.02em]">{project.name}</h1>
-          <p className="mt-3 flex flex-wrap items-center gap-2">
-            <Tag>{project.property_type}</Tag>
-            <Tag>{summary}</Tag>
-            <Tag on={project.is_published}>{project.is_published ? "Published" : "Private"}</Tag>
-          </p>
-          <p className="mt-3 flex flex-wrap items-center gap-x-5 gap-y-1.5 text-slate">
+      <header {...turnWithMouse}>
+        <div className="relative">
+          <Cover room={cover} large className={`rounded-2xl [view-transition-name:cover] ${HEADER}`} />
+          <div className={`pointer-events-none absolute inset-0 rounded-2xl ${cover ? "bg-gradient-to-t from-obsidian via-obsidian/35 to-transparent" : "border border-alabaster/10"}`} />
+          <div className="pointer-events-none absolute inset-x-0 bottom-0 p-4 sm:p-6">
+            <h1 className="text-2xl font-medium tracking-[-0.02em]">{project.name}</h1>
+            <p className="mt-3 flex flex-wrap items-center gap-2">
+              <Tag>{project.property_type}</Tag>
+              <Tag>{summary}</Tag>
+              <Tag on={project.is_published}>{project.is_published ? "Published" : "Private"}</Tag>
+            </p>
+          </div>
+        </div>
+        <div className="my-5 flex flex-wrap items-center justify-between gap-x-8 gap-y-3">
+          <p className="flex flex-wrap items-center gap-x-5 gap-y-1.5 text-slate">
             {project.client_name && <span className="flex items-center gap-1.5"><User className="h-4 w-4" />{project.client_name}</span>}
             {project.location && <span className="flex items-center gap-1.5"><MapPin className="h-4 w-4" />{project.location}</span>}
             {enteredArea(project) && <span className="flex items-center gap-1.5"><Ruler className="h-4 w-4" />{enteredArea(project).toLocaleString()} sq ft</span>}
           </p>
-        </div>
-        <div className="flex flex-wrap items-center gap-2">
-          <a href={`/projects/${projectId}`} target="_blank" rel="noreferrer" className="btn btn-quiet"><ExternalLink />{project.is_published ? "Open Tour" : "Preview Tour"}</a>
-          {project.is_published && <button type="button" onClick={copyLink} className="btn btn-quiet">{copied ? <Check /> : <Copy />}{copied ? "Copied" : "Copy Link"}</button>}
-          <button type="button" onClick={togglePublish} disabled={publishing || (!project.is_published && ready.length === 0)} className="btn btn-quiet" title={project.is_published ? "Make the tour private again" : ready.length ? "Anyone with the link can open the tour" : "Finish one room first"}>
-            {publishing ? <Loader2 className="animate-spin" /> : project.is_published ? <EyeOff /> : <Globe />}{project.is_published ? "Unpublish" : "Publish"}
-          </button>
-          <Link href={`/admin/projects/${projectId}/rooms/new`} className="btn btn-primary"><Plus />Add Room</Link>
+          <div className="ml-auto flex flex-wrap items-center gap-2 max-sm:ml-0 max-sm:w-full max-sm:[&>*]:flex-1">
+            <a href={`/projects/${projectId}`} target="_blank" rel="noreferrer" className="btn btn-quiet whitespace-nowrap"><ExternalLink />{project.is_published ? "Open Tour" : "Preview Tour"}</a>
+            {project.is_published && <button type="button" onClick={copyLink} className="btn btn-quiet whitespace-nowrap">{copied ? <Check /> : <Copy />}{copied ? "Copied" : "Copy Link"}</button>}
+            <button type="button" onClick={togglePublish} disabled={publishing || (!project.is_published && ready.length === 0)} className="btn btn-quiet" title={project.is_published ? "Make the tour private again" : ready.length ? "Anyone with the link can open the tour" : "Finish one room first"}>
+              {publishing ? <Loader2 className="animate-spin" /> : project.is_published ? <EyeOff /> : <Globe />}{project.is_published ? "Unpublish" : "Publish"}
+            </button>
+            <Go href={`/admin/projects/${projectId}/rooms/new`} className="btn btn-primary whitespace-nowrap max-sm:min-w-full"><Plus />Add Room</Go>
+          </div>
         </div>
       </header>
 
       {problem && <p role="alert" className="notice mb-6"><AlertTriangle />{problem}</p>}
 
       {plan && (
-        <section className="mb-8 rounded-2xl border border-alabaster/10 bg-carbon p-4 sm:p-6">
+        <section className="card mb-5 p-4 sm:p-6">
           <div className="mb-4 flex flex-wrap items-center justify-between gap-3">
             <h2 className="text-lg font-medium">Floor plan</h2>
             <div className="flex gap-2">
@@ -183,30 +186,21 @@ export default function ProjectRoomsPage() {
       )}
 
       {rooms.length === 0 ? (
-        <div className="rounded-2xl border border-dashed border-alabaster/20 px-6 py-20 text-center">
+        <div className="card px-6 py-16 text-center">
           <h2 className="text-xl font-medium">No rooms yet</h2>
           <p className="mx-auto mt-2 max-w-[32em] text-slate">Open this page on your phone, stand in the middle of a room and press Add Room.</p>
-          <Link href={`/admin/projects/${projectId}/rooms/new`} className="btn btn-primary mt-6"><Plus />Add Room</Link>
         </div>
       ) : (
-        <ul className="grid grid-cols-[repeat(auto-fill,minmax(min(100%,20em),1fr))] gap-4 sm:gap-5">
+        <ul className={GRID}>
           {rooms.map((room) => {
             const spots = Array.isArray(room.hotspots) ? room.hotspots.length : 0;
             const done = isStitched(room), studio = `/admin/projects/${projectId}/rooms/new?room=${room.id}`;
             return (
-              <li key={room.id} className="flex flex-col overflow-hidden rounded-2xl border border-alabaster/10 bg-carbon">
-                <div className="relative aspect-[2/1] overflow-hidden bg-obsidian">
-                  {done ? (
-                    // eslint-disable-next-line @next/next/no-img-element
-                    <img src={room.thumbnail_url || room.panorama_url} alt={`360° picture of ${room.title}`} loading="lazy" className="h-full w-full object-cover" />
-                  ) : room.status === "failed" ? (
-                    <div className="flex h-full flex-col items-center justify-center gap-2 text-slate"><AlertTriangle className="h-6 w-6 text-accent" />Not stitched</div>
-                  ) : <Progress room={room} />}
-                  <StatusDot ready={room.status === "ready"} label={needsReview(room) ? "Look around before you publish" : room.status === "failed" ? "Not stitched" : "Not ready yet"} className="absolute bottom-2.5 right-2.5" />
-                </div>
+              <li key={room.id} className="card flex flex-col" {...turnWithMouse}>
+                <RoomPicture room={room} />
                 <div className="flex flex-1 flex-col gap-1.5 p-4">
                   <div className="flex items-start justify-between gap-3">
-                    <h2 className="text-base font-semibold leading-snug">{room.title}</h2>
+                    <h2 className="text-base font-semibold leading-snug"><Link href={done ? `/admin/projects/${room.id}/edit` : studio} className="card-link">{room.title}</Link></h2>
                     <button type="button" onClick={() => setAsk({ kind: "delete", room })} aria-label={`Delete ${room.title}`} className="-mr-2 -mt-2 flex h-11 w-11 shrink-0 items-center justify-center rounded-full text-slate hover:text-accent"><Trash2 className="h-4 w-4" /></button>
                   </div>
                   <p className="text-slate">

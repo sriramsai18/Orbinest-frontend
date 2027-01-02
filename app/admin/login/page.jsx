@@ -26,11 +26,7 @@ function LoginForm() {
   const [password, setPassword] = useState("");
   const [busy, setBusy] = useState(false);
   const [signedIn, setSignedIn] = useState(false);
-  const [error, setError] = useState(
-    searchParams.get("error") === "not_authorized"
-      ? "This login is not linked to a studio yet. Ask us to add you."
-      : null
-  );
+  const [error, setError] = useState(null);
   const [success, setSuccess] = useState(
     searchParams.get("reset") === "success" ? "Password saved. Sign in with your new password." : null
   );

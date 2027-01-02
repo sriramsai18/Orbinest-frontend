@@ -7,9 +7,9 @@ import PropertyProjectShowcase from "@/components/PropertyProjectShowcase";
 /**
  * Loads a tour by the id of a project or of a single room.
  *
- * Visitors cannot read the tables. get_public_tour() (migration 0013) returns
- * published tours only, without client names or unfinished rooms. Members of
- * the organization that owns the tour also get it unpublished, as a preview.
+ * Visitors cannot read the tables. get_public_tour() (migration 0016) returns
+ * published tours only, without client names or unfinished rooms. The owner
+ * also gets an unpublished tour, as a preview.
  */
 const loadTour = cache(async (id) => {
   const supabase = await createClient();
@@ -33,9 +33,10 @@ export async function generateMetadata({ params }) {
   const robots = tour.is_preview ? { index: false, follow: false } : undefined;
   const room = tour.rooms.find((r) => r.id === tour.room_id);
   const place = (name, location) => `Look around ${name}${location ? ` in ${location}` : ""} in 360°.`;
-  return room
-    ? { title: `${room.title} | Orbinest°`, description: place(room.title, room.location), robots }
-    : { title: `${tour.project.name} | Orbinest°`, description: place(tour.project.name, tour.project.location), robots };
+  const about = room || tour.project, name = room ? room.title : tour.project.name;
+  const title = `${name} | Orbinest°`, description = place(name, about.location);
+  const images = [{ url: "/og-image.png", width: 1200, height: 630, alt: "Orbinest°" }];
+  return { title, description, robots, openGraph: { type: "website", siteName: "Orbinest°", title, description, images }, twitter: { card: "summary_large_image", title, description, images } };
 }
 
 export default async function ProjectPage({ params }) {
@@ -49,7 +50,7 @@ export default async function ProjectPage({ params }) {
     <div style={tour.is_preview ? { "--banner": "2.25rem" } : undefined}>
       {tour.is_preview && (
         <p className="flex h-9 items-center justify-center bg-accent px-4 text-xs font-semibold text-obsidian">
-          Preview. Only your team can see this page.
+          Preview. Only you can see this page.
         </p>
       )}
       {room ? (

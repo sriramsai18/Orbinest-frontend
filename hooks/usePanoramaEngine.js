@@ -149,6 +149,7 @@ export function usePanoramaEngine({
     geometry.scale(-1, 1, 1);
 
     const material = new THREE.MeshBasicMaterial({ color: 0x111111 });
+    exactPicture(material);
     const sphere = new THREE.Mesh(geometry, material);
     scene.add(sphere);
 
@@ -169,12 +170,9 @@ export function usePanoramaEngine({
       // Enabled Mipmaps and Trilinear filtering. This stops the GPU from 
       // aggressively blurring the image and prevents aliasing shimmer.
       tex.generateMipmaps = true;
+      tex.wrapS = THREE.RepeatWrapping; // the left and right edge are the same place
       tex.minFilter = THREE.LinearMipmapLinearFilter;
       tex.magFilter = THREE.LinearFilter;
-
-      // Enabled Anisotropic Filtering. This makes floors and walls sharp 
-      // when viewed at a grazing angle.
-      tex.anisotropy = renderer.capabilities.getMaxAnisotropy();
 
       tex.needsUpdate = true;
     }
@@ -209,7 +207,7 @@ export function usePanoramaEngine({
     startTextureLoad(panoramaUrl, true);
 
 
-    // Pointer interactions (unchanged)
+    let movedAt = 0; // a finger that rests before it lets go does not throw the view
     function handlePointerDown(event) {
       activePointersRef.current.set(event.pointerId, { x: event.clientX, y: event.clientY });
       renderer.domElement.setPointerCapture?.(event.pointerId);
@@ -244,7 +242,8 @@ export function usePanoramaEngine({
       const dLat = dy * DRAG_SENSITIVITY;
       lonRef.current += dLon;
       latRef.current = clamp(latRef.current + dLat, minPitch, maxPitch);
-      velocityRef.current = { x: -dLon, y: -dLat };
+      velocityRef.current = { x: -dLon, y: dLat }; // animate() subtracts x and adds y
+      movedAt = performance.now();
       wake();
     }
 
@@ -254,6 +253,7 @@ export function usePanoramaEngine({
       if (activePointersRef.current.size < 2) pinchStartDistRef.current = null;
       if (activePointersRef.current.size === 0) {
         isDraggingRef.current = false;
+        if (performance.now() - movedAt > 90) velocityRef.current = { x: 0, y: 0 };
         renderer.domElement.style.cursor = "grab";
         wake();
       }
@@ -386,5 +386,23 @@ export function usePanoramaEngine({
     focusOn,
     setView,
     zoomBy,
+  };
+}
+
+/**
+ * Looks up the picture for every pixel by its own direction. Left alone, the
+ * sphere stretches the picture across flat triangles, and that kinks straight
+ * lines near the floor and the ceiling.
+ */
+function exactPicture(material) {
+  material.onBeforeCompile = (shader) => {
+    shader.vertexShader = shader.vertexShader.replace("#include <common>", "#include <common>\nvarying vec3 vLook;").replace("#include <begin_vertex>", "#include <begin_vertex>\nvLook = position;");
+    shader.fragmentShader = shader.fragmentShader.replace("#include <common>", "#include <common>\nvarying vec3 vLook;").replace("#include <map_fragment>", `
+      #ifdef USE_MAP
+        vec3 look = normalize(vLook);
+        vec2 place = vec2(atan(look.z, look.x) / 6.28318530718, 0.5 + asin(clamp(look.y, -1.0, 1.0)) / 3.14159265359);
+        float texels = max(length(dFdx(look)), length(dFdy(look))) * float(textureSize(map, 0).y) / 3.14159265359;
+        diffuseColor *= textureLod(map, place, max(0.0, log2(texels)));
+      #endif`);
   };
 }

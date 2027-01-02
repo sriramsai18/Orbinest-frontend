@@ -1,3 +1,6 @@
+// Finished panoramas come from the Supabase project in .env.local.
+const files = new URL(process.env.NEXT_PUBLIC_SUPABASE_URL || "https://ioiqqjzulanphfmsbqel.supabase.co");
+
 /** @type {import('next').NextConfig} */
 const nextConfig = {
   async redirects() {
@@ -10,8 +13,9 @@ const nextConfig = {
     formats: ["image/avif", "image/webp"],
     remotePatterns: [
       {
-        protocol: "https",
-        hostname: "ioiqqjzulanphfmsbqel.supabase.co",
+        protocol: files.protocol.replace(":", ""),
+        hostname: files.hostname,
+        port: files.port,
         pathname: "/storage/v1/object/public/panoramas/**",
       },
     ],

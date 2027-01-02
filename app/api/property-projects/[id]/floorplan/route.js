@@ -13,12 +13,14 @@ export async function GET(request, { params }) {
 
   const { id: propertyProjectId } = await params;
   const supabase = await createClient();
+  const { data: { user } } = await supabase.auth.getUser();
+  if (!user) return NextResponse.json({ error: "Sign in again to continue." }, { status: 401 });
 
   // 1. Fetch property project
   const { data: pp, error: ppError } = await supabase
     .from("property_projects")
     .select("*")
-    .eq("id", propertyProjectId)
+    .eq("id", propertyProjectId).eq("user_id", user.id)
     .single();
 
   if (ppError || !pp) {
@@ -29,7 +31,7 @@ export async function GET(request, { params }) {
   const { data: rooms, error: roomsError } = await supabase
     .from("projects")
     .select("*")
-    .eq("property_project_id", propertyProjectId)
+    .eq("property_project_id", propertyProjectId).eq("user_id", user.id)
     .order("created_at", { ascending: true });
 
   if (roomsError) {
@@ -73,12 +75,14 @@ export async function POST(request, { params }) {
 
   const { id: propertyProjectId } = await params;
   const supabase = await createClient();
+  const { data: { user } } = await supabase.auth.getUser();
+  if (!user) return NextResponse.json({ error: "Sign in again to continue." }, { status: 401 });
 
   // 1. Fetch property project
   const { data: pp, error: ppError } = await supabase
     .from("property_projects")
     .select("*")
-    .eq("id", propertyProjectId)
+    .eq("id", propertyProjectId).eq("user_id", user.id)
     .single();
 
   if (ppError || !pp) {
@@ -89,7 +93,7 @@ export async function POST(request, { params }) {
   const { data: rooms, error: roomsError } = await supabase
     .from("projects")
     .select("*")
-    .eq("property_project_id", propertyProjectId)
+    .eq("property_project_id", propertyProjectId).eq("user_id", user.id)
     .order("created_at", { ascending: true });
 
   if (roomsError) {
@@ -128,12 +132,12 @@ export async function POST(request, { params }) {
         generated_at: new Date().toISOString(),
       },
     })
-    .eq("id", propertyProjectId);
+    .eq("id", propertyProjectId).eq("user_id", user.id);
 
   if (updateError) {
     // If column doesn't exist yet in Supabase schema, fall back to updating total_area_sqft
     console.warn("Could not save floorplan_svg column (migration pending), returning generated SVG in memory:", updateError.message);
-    await supabase.from("property_projects").update(updatePayload).eq("id", propertyProjectId);
+    await supabase.from("property_projects").update(updatePayload).eq("id", propertyProjectId).eq("user_id", user.id);
   }
 
   return NextResponse.json({

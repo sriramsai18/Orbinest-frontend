@@ -4,6 +4,7 @@ import { useState } from "react";
 import { useRouter } from "next/navigation";
 import { AlertTriangle, LogOut } from "lucide-react";
 import { createClient } from "@/lib/supabase/client";
+import { workspace } from "@/lib/workspace";
 import { cn } from "@/lib/utils";
 
 /**
@@ -24,6 +25,7 @@ export default function SignOutButton({ className }) {
       if (signOutError) {
         throw signOutError;
       }
+      workspace.forget();
       router.push("/admin/login");
       router.refresh();
     } catch (err) {
