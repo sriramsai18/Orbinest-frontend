@@ -2,6 +2,7 @@ import Link from "next/link";
 import { notFound } from "next/navigation";
 import { ArrowLeft, ExternalLink } from "lucide-react";
 import { createClient, getSignedUrlIfPrivate } from "@/lib/supabase/server";
+import StatusDot from "@/components/ui/StatusDot";
 import MaterialEditor from "@/components/MaterialEditor";
 import RestitchButton from "@/components/RestitchButton";
 
@@ -45,6 +46,7 @@ export default async function EditProjectHotspotsPage({ params }) {
         </div>
       </header>
       <div className="relative flex-1">
+        <StatusDot ready={project.status === "ready"} label="Look around before you publish" className="pointer-events-none absolute z-20" style={{ right: "var(--safe-right)", bottom: "var(--safe-bottom)" }} />
         <MaterialEditor projectId={project.id} panoramaUrl={project.panorama_url} previewUrl={project.thumbnail_url} initialHotspots={project.hotspots || []} />
       </div>
     </div>

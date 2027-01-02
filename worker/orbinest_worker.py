@@ -43,7 +43,8 @@ STEPS = [
     ("photo check:", 1, "features", 14), ("graph:", 1, "features", 20),
     ("verified", 1, "alignment", 36), ("graph:", 2, "alignment", 42), ("verified", 2, "alignment", 50),
     ("camera positions:", 1, "alignment", 58),
-    ("depth map:", 1, "blending", 66), ("seam refinement:", 1, "blending", 76), ("rendering", 1, "blending", 84),
+    ("depth map:", 1, "alignment", 60), ("alignment by pixels:", 1, "alignment", 64), ("alignment by pixels:", 2, "alignment", 68),
+    ("seam refinement:", 1, "blending", 76), ("rendering", 1, "blending", 84),
 ]
 
 

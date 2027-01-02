@@ -8,6 +8,7 @@ import { createClient } from "@/lib/supabase/client";
 import { deleteRoomFiles } from "@/lib/deleteRoomFiles";
 import { useLiveRows } from "@/hooks/useLiveRows";
 import ConfirmModal from "@/components/ConfirmModal";
+import StatusDot from "@/components/ui/StatusDot";
 import { BackLink, Page, Tag } from "@/components/ui/Page";
 import { composeFlatFloorplan, enteredArea, FLOORPLANS_ENABLED, getBhkCompletionStatus } from "@/lib/floorplanComposer";
 import { isStitched, needsReview } from "@/lib/roomStatus";
@@ -201,6 +202,7 @@ export default function ProjectRoomsPage() {
                   ) : room.status === "failed" ? (
                     <div className="flex h-full flex-col items-center justify-center gap-2 text-slate"><AlertTriangle className="h-6 w-6 text-accent" />Not stitched</div>
                   ) : <Progress room={room} />}
+                  <StatusDot ready={room.status === "ready"} label={needsReview(room) ? "Look around before you publish" : room.status === "failed" ? "Not stitched" : "Not ready yet"} className="absolute bottom-2.5 right-2.5" />
                 </div>
                 <div className="flex flex-1 flex-col gap-1.5 p-4">
                   <div className="flex items-start justify-between gap-3">

@@ -5,6 +5,7 @@ import dynamic from "next/dynamic";
 import { AlertTriangle, Camera, Check, Loader2, MapPin, Move3d, RefreshCw, WifiOff } from "lucide-react";
 import CaptureRing, { onDisc } from "./CaptureRing";
 import ConfirmModal from "@/components/ConfirmModal";
+import StatusDot from "@/components/ui/StatusDot";
 import { useGuidedCapture } from "@/hooks/useGuidedCapture";
 import { useLiveRows } from "@/hooks/useLiveRows";
 import { createClient, signPanoramaUrl } from "@/lib/supabase/client";
@@ -203,12 +204,13 @@ export default function CaptureStudio({ room: firstRow, projectName, onLeave, on
       <header className="glass cap-pill">
         <p className="wordmark">Orbinest<span>°</span></p>
         <h1><span>{projectName && `${projectName}, `}</span>{room.title}</h1>
-        <p className="mono cap-badge">{phase === "capture" ? "CAPTURE // 53-PT" : phase === "ready" ? "STITCHER // READY" : "STITCHER // ENGINE"}</p>
+        {phase !== "ready" && <p className="mono cap-badge">{phase === "capture" ? "CAPTURE · 53-PT" : "STITCHER · ENGINE"}</p>}
       </header>
       <div className="glass cap-radar">
         <CaptureRing points={points} ring={ring} isOn={isOn} targetId={cameraOn ? studio.targetId : null} aimRef={aimRef} big={ring ? `${percent}%` : ""} label={`${status}${ring ? `, ${percent}%` : ""}`} />
-        <p className="mono" role="status">{status}</p>
+        <p className="mono">{status}</p>
       </div>
+      <StatusDot live ready={phase === "ready"} label={status} className="cap-status" />
 
       <div className="cap-dock">
         {phase === "capture" && !cameraOn && (

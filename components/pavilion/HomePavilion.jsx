@@ -15,9 +15,9 @@ import "./pavilion.css";
 const PavilionScene = dynamic(() => import("./Scene"), { ssr: false });
 
 const SHOTS = [
-  { badge: "01 // SPATIAL EXTRUSION", title: "Let clients stand in the room before they visit.", text: "We turn finished rooms into 360° tours for interior designers and builders. Scroll, and this plan becomes one." },
-  { badge: "02 // MATERIAL & INTERIOR CURATION", title: "The stone has a name. So does the timber.", text: "Pin a material where it sits in the room. Clients tap it and read what it is." },
-  { badge: "03 // DAYLIGHT & SHADOW STUDY", title: "See where the sun falls at four o’clock.", text: null },
+  { badge: "01 · SPATIAL EXTRUSION", title: "Let clients stand in the room before they visit.", text: "We turn finished rooms into 360° tours for interior designers and builders. Scroll, and this plan becomes one." },
+  { badge: "02 · MATERIAL & INTERIOR CURATION", title: "The stone has a name. So does the timber.", text: "Pin a material where it sits in the room. Clients tap it and read what it is." },
+  { badge: "03 · DAYLIGHT & SHADOW STUDY", title: "See where the sun falls at four o’clock.", text: null },
   { badge: null, title: null, text: null },
 ];
 const WORDS = [[-1, -0.5, 0.055, 0.1], [0.43, 0.46, 0.5, 0.53], [0.53, 0.555, 0.58, 0.615]];

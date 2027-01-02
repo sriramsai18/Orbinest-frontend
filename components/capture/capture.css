@@ -42,6 +42,10 @@
 .cap-ring[data-ring] .cap-ring-number { opacity: 1; }
 .cap[data-phase="capture"]:not(:has(.cap-sight)) .cap-aim { opacity: 0; }
 
+/* the finished room needs no ring: the light in the corner says it */
+.cap[data-phase="ready"] .cap-radar { opacity: 0; visibility: hidden; transition: opacity 0.8s 1.4s, visibility 0s 2.2s; }
+.cap-status { position: absolute; z-index: 7; right: var(--safe-right); bottom: var(--safe-bottom); pointer-events: none; }
+
 /* the photos being joined */
 .cap-join { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: clamp(1rem, 4svh, 2.5rem); padding: calc(var(--radar) + 3.5rem) 1rem 11rem; }
 .cap-join::after { display: none; }
@@ -67,6 +71,7 @@
 .cap-room::after { background: linear-gradient(transparent 62%, rgba(9, 9, 11, 0.8)); }
 .cap-dock { position: absolute; z-index: 6; inset-inline: 0; bottom: var(--safe-bottom); display: flex; flex-direction: column; align-items: center; gap: 0.7rem; padding-inline: var(--safe-left) var(--safe-right); pointer-events: none; }
 .cap-dock > * { pointer-events: auto; }
+@media (max-width: 767px) { .cap-dock { bottom: calc(var(--safe-bottom) + 2rem); } } /* leaves the corner to the status light */
 .cap-actions { display: flex; flex-wrap: wrap; align-items: center; justify-content: center; gap: 0.55rem; }
 .cap-actions .btn { min-height: 48px; }
 .cap-actions .btn-quiet { background: var(--carbon); -webkit-backdrop-filter: blur(18px); backdrop-filter: blur(18px); }

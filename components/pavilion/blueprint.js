@@ -71,7 +71,7 @@ export function drawBlueprint(resolution = 4096) {
   const bay = (WINDOW.to - WINDOW.from) / WINDOW.bays;
   for (let i = 0; i < WINDOW.bays; i++) dim(WINDOW.from + bay * i, 3.3, WINDOW.from + bay * (i + 1), 3.3, "1408", 1);
   dim(4.5, DOOR.from, 4.5, DOOR.to, "1050", 1); dim(4.5, DOOR.to, 4.5, hz, "3550", 1); dim(4.5, -hz, 4.5, DOOR.from, "600", 1);
-  text("LIVING PAVILION // 7.4m × 5.2m", 0.42, 2.12, 0.19, INK, { weight: 500 });
+  text("LIVING PAVILION · 7.4m × 5.2m", 0.42, 2.12, 0.19, INK, { weight: 500 });
   text("CLG +3.20  ·  38.5 m²", 0.42, 2.4, 0.115, QUIET);
   text("PLAN 1:50", -5.55, 4.25, 0.12, QUIET, { align: "left" });
   // north point
