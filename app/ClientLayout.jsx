@@ -9,6 +9,8 @@ const SplashScreen = dynamic(() => import("@/components/SplashScreen"), {
   ssr: false,
 });
 
+const HOME_FILES = ["pavilion.glb", "plant.glb", "interior.hdr", "garden.webp", "room360.webp"];
+
 export default function ClientLayout({ children }) {
   const [showSplash, setShowSplash] = useState(true);
   const [splashComplete, setSplashComplete] = useState(false);
@@ -36,9 +38,11 @@ export default function ClientLayout({ children }) {
     }
   }, [isHomePage]);
 
-  // Fetch the home page's sample room while the splash screen plays.
+  // Fetch the home page's 3D room while the splash screen plays.
   useEffect(() => {
-    if (isHomePage) new Image().src = "/room/sample-2k.webp";
+    if (!isHomePage) return;
+    import("@/components/pavilion/Scene").catch(() => {});
+    HOME_FILES.forEach((file) => fetch(`/pavilion/${file}`).catch(() => {}));
   }, [isHomePage]);
 
   const handleSplashComplete = () => {

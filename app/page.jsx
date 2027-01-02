@@ -1,5 +1,5 @@
-import HomeExperience from "@/components/HomeExperience";
+import HomePavilion from "@/components/pavilion/HomePavilion";
 
 export default function HomePage() {
-  return <HomeExperience />;
+  return <HomePavilion />;
 }

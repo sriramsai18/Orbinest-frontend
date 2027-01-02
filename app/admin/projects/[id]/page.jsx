@@ -309,7 +309,7 @@ export default function ProjectRoomsPage() {
         <div className="mb-8 rounded-2xl border border-white/10 bg-white/[0.02] p-6">
           <div className="flex flex-wrap items-start justify-between gap-4">
             <div>
-              <div className="flex items-center gap-3">
+              <div className="flex flex-wrap items-center gap-3">
                 <h1 className="text-2xl font-medium text-white">
                   {propertyProject.name}
                 </h1>
@@ -318,7 +318,7 @@ export default function ProjectRoomsPage() {
                 >
                   {propertyProject.property_type}
                 </span>
-                <span className="rounded-full border border-white/10 bg-white/5 px-2.5 py-0.5 text-[11px] font-mono text-[#B9975B]">
+                <span className="rounded-full border border-white/10 bg-white/5 whitespace-nowrap px-2.5 py-0.5 text-[11px] font-mono text-[#B9975B]">
                   {bhkStatus.summary}
                 </span>
                 <span
