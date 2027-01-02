@@ -2,7 +2,6 @@
 
 import React, { useState, useEffect, useCallback, useRef, createContext, useContext } from 'react';
 import { AlertTriangle, CheckCircle2, Info, X, WifiOff } from 'lucide-react';
-import { cn } from '@/lib/utils';
 
 /**
  * Toast notification system per §6.7:
@@ -13,46 +12,14 @@ import { cn } from '@/lib/utils';
 
 const ToastContext = createContext(null);
 
-const TOAST_VARIANTS = {
-  error: {
-    icon: AlertTriangle,
-    bg: 'bg-red-950/90 border-red-500/40',
-    iconColor: 'text-red-400',
-    textColor: 'text-red-100',
-  },
-  warning: {
-    icon: AlertTriangle,
-    bg: 'bg-amber-950/90 border-amber-500/40',
-    iconColor: 'text-amber-400',
-    textColor: 'text-amber-100',
-  },
-  info: {
-    icon: Info,
-    bg: 'bg-blue-950/90 border-blue-500/40',
-    iconColor: 'text-blue-400',
-    textColor: 'text-blue-100',
-  },
-  success: {
-    icon: CheckCircle2,
-    bg: 'bg-emerald-950/90 border-emerald-500/40',
-    iconColor: 'text-emerald-400',
-    textColor: 'text-emerald-100',
-  },
-  offline: {
-    icon: WifiOff,
-    bg: 'bg-neutral-900/95 border-neutral-500/40',
-    iconColor: 'text-neutral-400',
-    textColor: 'text-neutral-200',
-  },
-};
+const ICONS = { error: AlertTriangle, warning: AlertTriangle, info: Info, success: CheckCircle2, offline: WifiOff };
 
 const AUTO_DISMISS_MS = 4000;
 
 let toastIdCounter = 0;
 
 function ToastItem({ toast, onDismiss }) {
-  const variant = TOAST_VARIANTS[toast.variant] ?? TOAST_VARIANTS.info;
-  const Icon = variant.icon;
+  const Icon = ICONS[toast.variant] ?? Info;
 
   useEffect(() => {
     if (toast.persistent) return;
@@ -61,26 +28,10 @@ function ToastItem({ toast, onDismiss }) {
   }, [toast, onDismiss]);
 
   return (
-    <div
-      role="alert"
-      className={cn(
-        'pointer-events-auto flex items-start gap-2.5 rounded-xl border px-3.5 py-2.5 text-xs backdrop-blur-md shadow-2xl',
-        'animate-toast-in',
-        variant.bg,
-      )}
-    >
-      <Icon className={cn('mt-0.5 h-3.5 w-3.5 shrink-0', variant.iconColor)} />
-      <span className={cn('flex-1 leading-relaxed', variant.textColor)}>
-        {toast.message}
-      </span>
-      <button
-        type="button"
-        onClick={() => onDismiss(toast.id)}
-        className="shrink-0 p-0.5 text-white/40 transition-colors hover:text-white/80"
-        aria-label="Dismiss"
-      >
-        <X className="h-3 w-3" />
-      </button>
+    <div role="alert" className="glass animate-toast-in pointer-events-auto flex max-w-[30em] items-start gap-2.5 rounded-xl px-4 py-3 text-sm">
+      <Icon className="mt-[0.2em] h-[1.1em] w-[1.1em] shrink-0 text-accent" />
+      <span className="flex-1">{toast.message}</span>
+      <button type="button" onClick={() => onDismiss(toast.id)} className="-m-2 flex h-9 w-9 shrink-0 items-center justify-center text-slate hover:text-alabaster" aria-label="Dismiss"><X className="h-4 w-4" /></button>
     </div>
   );
 }
@@ -131,9 +82,9 @@ export function ToastProvider({ children }) {
   return (
     <ToastContext.Provider value={contextValue.current}>
       {children}
-      {/* Toast container — fixed overlay, pointer-events-none so it doesn't block UI */}
+      {/* Fixed overlay. Taps pass through it to the page. */}
       {toasts.length > 0 && (
-        <div className="pointer-events-none fixed inset-x-0 top-0 z-[9999] flex flex-col items-center gap-2 p-4 pt-safe">
+        <div className="pointer-events-none fixed inset-x-0 top-0 z-[9999] flex flex-col items-center gap-2 p-4" style={{ paddingTop: "var(--safe-top)" }}>
           {toasts.map((toast) => (
             <ToastItem key={toast.id} toast={toast} onDismiss={dismissToast} />
           ))}

@@ -27,7 +27,7 @@ function ResetPasswordForm() {
     if (urlError) {
       setError(
         urlErrorDesc ||
-          "This password reset link is invalid or has expired. Please request a new one."
+          "This link has expired. Ask for a new one."
       );
       setHasSession(false);
       setCheckingSession(false);
@@ -61,7 +61,7 @@ function ResetPasswordForm() {
           if (exchangeError && active) {
             setError(
               exchangeError.message ||
-                "This password reset link is invalid or has expired."
+                "This link has expired. Ask for a new one."
             );
             setCheckingSession(false);
             return;
@@ -74,7 +74,7 @@ function ResetPasswordForm() {
           if (otpError && active) {
             setError(
               otpError.message ||
-                "This password reset link is invalid or has expired."
+                "This link has expired. Ask for a new one."
             );
             setCheckingSession(false);
             return;
@@ -90,12 +90,12 @@ function ResetPasswordForm() {
           setHasSession(true);
         } else {
           setError(
-            "Your reset session is missing or expired. Please request a new password reset link."
+            "This link has expired. Ask for a new one."
           );
         }
       } catch (err) {
         if (active) {
-          setError(err?.message || "Unable to verify reset link.");
+          setError(err?.message || "The link could not be checked. Try again.");
         }
       } finally {
         if (active) {
@@ -117,12 +117,12 @@ function ResetPasswordForm() {
     setError(null);
 
     if (password.length < 6) {
-      setError("Password must be at least 6 characters long.");
+      setError("Use at least 6 characters.");
       return;
     }
 
     if (password !== confirmPassword) {
-      setError("Passwords do not match.");
+      setError("The two passwords are different.");
       return;
     }
 
@@ -146,7 +146,7 @@ function ResetPasswordForm() {
   return (
     <AuthShell closed={updated ? 1 : (password.length >= 6 ? 0.45 : 0) + (matches ? 0.4 : 0)}>
       {checkingSession ? (
-        <p role="status" className="flex items-center gap-3 text-white/75">
+        <p role="status" className="flex items-center gap-3 text-slate">
           <Loader2 className="h-5 w-5 animate-spin" />
           Checking your link
         </p>
@@ -154,12 +154,12 @@ function ResetPasswordForm() {
         <AuthMessage success="Password saved. Taking you to sign in." />
       ) : !hasSession ? (
         <>
-          <AuthHeading title="This link has expired">{error || "Reset links work once and only for a short time."}</AuthHeading>
+          <AuthHeading title="This link has expired">{error || "A reset link works once, for a short time."}</AuthHeading>
           <a href="/admin/login?mode=reset" className={AUTH_LINK}>Send a new link</a>
         </>
       ) : (
         <>
-          <AuthHeading title="New password" />
+          <AuthHeading title="Choose a new password" />
           <form onSubmit={handleSubmit} className="space-y-6">
             <AuthField id="new-password" label="New password (at least 6 characters)" type="password" autoComplete="new-password" required minLength={6} value={password} onChange={(e) => setPassword(e.target.value)} disabled={isSubmitting} />
             <AuthField id="confirm-password" label="Type it again" type="password" autoComplete="new-password" required minLength={6} value={confirmPassword} onChange={(e) => setConfirmPassword(e.target.value)} disabled={isSubmitting} />

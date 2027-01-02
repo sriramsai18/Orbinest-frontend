@@ -3,28 +3,64 @@
 import { Suspense, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import * as THREE from "three";
 import { Canvas, useFrame, useLoader, useThree } from "@react-three/fiber";
-import { Environment, Lightformer, OrbitControls, PerformanceMonitor, Sky, useGLTF, useTexture } from "@react-three/drei";
+import { Environment, Lightformer, OrbitControls, Sky, useGLTF, useTexture } from "@react-three/drei";
 import { Bloom, EffectComposer, N8AO, ToneMapping } from "@react-three/postprocessing";
 import { ToneMappingMode } from "postprocessing";
 import { bakeInto, createLightUniforms, createMaterial, TEXTURES } from "./materials";
 import { drawBlueprint, SHEET } from "./blueprint";
-import { cameraAt, ceilingAt, floorAt, hourAt, panoramaAt, pieceAt, wallsAt } from "./choreography";
+import { cameraAt, ceilingAt, floorAt, framing, hourAt, panoramaAt, pieceAt, wallsAt } from "./choreography";
 import { daylight, smooth, sunDirection } from "@/lib/pavilion/daylight";
 import { ASSEMBLY, EYE, ROOM, WINDOW } from "@/lib/pavilion/plan";
 import GI from "@/lib/pavilion/light-scale.json";
 
 const P = "/pavilion/";
 const UV_SCALE = 32; // texture coordinates are stored divided by this, to fit 16 bits
+const FLOOR_LIGHT = [`${P}floor_light_a.webp`, `${P}floor_light_b.webp`];
 const WALLS = ["wallN", "wallE", "wallW", "wallS", "window"];
 const OUTSIDE = ["terrace", "foliage"];
 const WARM = new THREE.Color(1, 0.8, 0.58), FLOOR_BOUNCE = new THREE.Color(1, 0.93, 0.84);
 
+const SMALL = TEXTURES.map((t) => `${P}tex/s/${t}.webp`);
+const MODELS = [`${P}pavilion.glb`, `${P}plant.glb`];
+
+/**
+ * Replaces small pictures with sharp ones while the page is idle, one at a time
+ * so that no single frame has to take them all.
+ * @param {[THREE.Texture, string][]} list
+ */
+function stream(list, invalidate, delay = 300) {
+  let stopped = false;
+  const idle = () => new Promise((r) => (window.requestIdleCallback ? window.requestIdleCallback(r, { timeout: 900 }) : setTimeout(r, 60)));
+  (async () => {
+    await new Promise((r) => setTimeout(r, delay));
+    for (const [texture, url] of list) {
+      const image = new Image();
+      image.src = url;
+      try { await image.decode(); } catch { continue; } // the small one stays
+      await idle();
+      if (stopped) return;
+      texture.dispose(); // its storage has the old size
+      texture.image = image;
+      texture.needsUpdate = true;
+      invalidate();
+    }
+  })();
+  return () => { stopped = true; };
+}
+
+/** Called when the visitor leaves the page: give back what the loaders still hold. */
+function release() {
+  MODELS.forEach((file) => useGLTF.clear(file));
+  useTexture.clear(SMALL);
+  [`${P}garden.webp`, `${P}room360_s.webp`].forEach((file) => useTexture.clear(file));
+  useTexture.clear(FLOOR_LIGHT);
+}
+
 /* ---------------------------------------------------------------- the room */
 function Pavilion({ light, register, low }) {
   const { scene } = useGLTF(`${P}pavilion.glb`, false, true);
-  const names = useMemo(() => TEXTURES.map((t) => `${P}tex/${t}${low && t === "oak_color" ? "_2k" : ""}.webp`), [low]);
-  const list = useTexture(names);
-  const gl = useThree((s) => s.gl);
+  const list = useTexture(SMALL);
+  const gl = useThree((s) => s.gl), invalidate = useThree((s) => s.invalidate);
 
   const groups = useMemo(() => {
     const maps = {};
@@ -60,7 +96,10 @@ function Pavilion({ light, register, low }) {
     return out;
   }, [scene, list, light, low, gl]);
 
-  useEffect(() => { register(groups); return () => register(null, groups); }, [groups, register]);
+  useEffect(() => { register(groups); invalidate(); return () => register(null, groups); }, [groups, register, invalidate]);
+
+  // The room opens with 128 px surfaces (20 KB in all). The sharp ones follow one by one.
+  useEffect(() => stream(TEXTURES.map((name, i) => [list[i], `${P}tex/${low ? "m/" : ""}${name}.webp`]), invalidate), [list, low, invalidate]);
   return Object.values(groups).map(({ node }) => <primitive key={node.name} object={node} />);
 }
 
@@ -78,7 +117,8 @@ function Plant({ light, register }) {
     });
     return { node, reveal };
   }, [scene, light]);
-  useEffect(() => { register(item); return () => register(null, item); }, [item, register]);
+  const invalidate = useThree((s) => s.invalidate);
+  useEffect(() => { register(item); invalidate(); return () => register(null, item); }, [item, register, invalidate]);
   return <primitive object={item.node} />;
 }
 
@@ -124,7 +164,8 @@ function Garden({ materialRef }) {
 
 /** Shot 4: the ray-traced 360° picture, taken from exactly where the camera stops. */
 function Panorama({ meshRef }) {
-  const map = useTexture(`${P}room360.webp`);
+  const map = useTexture(`${P}room360_s.webp`), invalidate = useThree((s) => s.invalidate);
+  useEffect(() => stream([[map, `${P}room360.webp`]], invalidate, 1500), [map, invalidate]);
   const [geometry, material] = useMemo(() => {
     const g = new THREE.SphereGeometry(20, 96, 64);
     g.scale(-1, 1, 1);
@@ -152,9 +193,11 @@ function Panorama({ meshRef }) {
 }
 
 /* ---------------------------------------------------------------- everything that follows the scroll */
-function Director({ progress, parts, light, refs, onFrame, onLock }) {
-  const { camera, gl, size, scene } = useThree();
-  const memory = useRef({ p: -1, hour: -1, locked: false, release: 0, v: new Array(7).fill(0), eye: new THREE.Object3D(), sun: new THREE.Vector3(), count: 0 });
+function Director({ progress, parts, light, refs, kick, onFrame, onLock, onSlow }) {
+  const { camera, gl, size, invalidate } = useThree();
+  const memory = useRef({ p: -1, hour: -1, locked: false, release: 0, v: new Array(7).fill(0), eye: new THREE.Object3D(), sun: new THREE.Vector3(), look: new THREE.Vector3(), count: 0, times: [] });
+  // Nothing is drawn while nothing moves. The scroll asks for a new picture through `kick`.
+  useEffect(() => { kick.current = invalidate; memory.current.count = 0; invalidate(); return () => { kick.current = null; }; }, [kick, invalidate, size]);
 
   useFrame((_, dt) => {
     const m = memory.current, p = progress.current.p, groups = parts.current.room, hour = hourAt(p), day = daylight(hour);
@@ -164,12 +207,8 @@ function Director({ progress, parts, light, refs, onFrame, onLock }) {
     /* camera */
     cameraAt(p, m.v);
     const aspect = size.width / size.height;
-    // While the opening headline shows, the drawing moves aside for it.
-    const aside = 1 - smooth(0.06, 0.17, p);
-    const tall = Math.min(1, Math.max(0, (1.2 - aspect) / 0.6));
-    if (aspect > 1.55) { m.v[0] -= 2.9 * aside; m.v[3] -= 2.9 * aside; } else { const up = (1.5 + 1.9 * tall) * aside; m.v[2] += up; m.v[5] += up; }
-    const outside = 1 - smooth(0.17, 0.3, p);
-    const back = (1 + (aspect > 1.55 ? 0.14 : 0.14 + Math.min(0.7, 1.14 * (1 - tall))) * aside) * THREE.MathUtils.lerp(1, Math.max(1, 5.0 / (Math.tan((38 * Math.PI) / 360) * aspect * 12.2)), outside);
+    const { x: sideways, z: upwards, back, outside } = framing(p, aspect);
+    m.v[0] += sideways; m.v[3] += sideways; m.v[2] += upwards; m.v[5] += upwards;
     let fov = m.v[6];
     if (aspect < 1.2) fov = THREE.MathUtils.lerp(Math.min(78, Math.max(fov, (2 * Math.atan(Math.tan(THREE.MathUtils.degToRad(27)) / aspect) * 180) / Math.PI)), fov, outside);
     if (Math.abs(camera.fov - fov) > 0.01) { camera.fov = fov; camera.updateProjectionMatrix(); }
@@ -232,9 +271,22 @@ function Director({ progress, parts, light, refs, onFrame, onLock }) {
     if (sphere) { sphere.visible = pano > 0.001; sphere.material.uniforms.uOpacity.value = pano; }
     if (refs.stage.current) refs.stage.current.visible = pano < 0.999;
 
+    // Slow while scrolling: change to the lighter version. Long gaps are pauses and do not count.
+    if (p !== m.p && dt < 0.4 && loaded) {
+      m.times.push(dt);
+      if (m.times.length === 45) { if (m.times.sort((a, b) => a - b)[22] > 1 / 24) onSlow(); m.times = []; }
+    }
     m.p = p; m.groups = groups; m.plant = parts.current.plant; m.count++;
     camera.updateMatrixWorld();
-    onFrame({ p, hour, camera, size, locked: lock, loaded });
+    const project = (point) => {
+      m.look.set(...point).applyMatrix4(camera.matrixWorldInverse);
+      const ahead = m.look.z < -0.1;
+      m.look.applyMatrix4(camera.projectionMatrix);
+      return { ahead, x: (m.look.x * 0.5 + 0.5) * size.width, y: (-m.look.y * 0.5 + 0.5) * size.height };
+    };
+    const e = camera.matrixWorld.elements; // its third column points backwards
+    onFrame({ p, hour, size, fov: camera.fov, yaw: (Math.atan2(-e[8], e[10]) * 180) / Math.PI, project, loaded });
+    if (m.count < 6 || m.release > 0) invalidate();
   });
   return null;
 }
@@ -280,7 +332,13 @@ const UNDO_FILM = /* glsl */ `#include <opaque_fragment>
 
 function Sheet({ sheetRef, film }) {
   const texture = useMemo(() => drawBlueprint(window.innerWidth < 800 ? 3072 : 4096), []);
-  useEffect(() => () => texture.dispose(), [texture]);
+  const invalidate = useThree((s) => s.invalidate);
+  useEffect(() => {
+    let gone = false;
+    // Draw the lettering again once its font has arrived.
+    document.fonts?.load('400 20px "JetBrains Mono"').then(() => { if (gone) return; texture.image = drawBlueprint(texture.image.width).image; texture.needsUpdate = true; invalidate(); }).catch(() => {});
+    return () => { gone = true; texture.dispose(); };
+  }, [texture, invalidate]);
   return (
     <mesh ref={sheetRef} rotation={[-Math.PI / 2, 0, 0]} position={[0, -0.02, 0]}>
       <planeGeometry args={[SHEET.width, SHEET.depth]} />
@@ -302,7 +360,7 @@ function Look({ locked }) {
   return locked ? <OrbitControls target={EYE} enableDamping dampingFactor={0.05} rotateSpeed={-0.5} enableZoom={false} enablePan={false} minPolarAngle={0.35} maxPolarAngle={2.75} /> : null;
 }
 
-export default function PavilionScene({ progress, onFrame, onLock, onReady, locked, lowStart = false, fixed = false, active = true }) {
+export default function PavilionScene({ progress, kick, onFrame, onLock, onReady, locked, lowStart = false, fixed = false, active = true }) {
   const [low, setLow] = useState(lowStart);
   const [shadow, setShadow] = useState(lowStart ? 1024 : 2048);
   const parts = useRef({ room: null, plant: null });
@@ -314,22 +372,23 @@ export default function PavilionScene({ progress, onFrame, onLock, onReady, lock
       cove: new THREE.MeshBasicMaterial({ color: "#ffb773" }), glow: new THREE.MeshBasicMaterial({ color: "#ffb773" }),
     };
   }, []);
+  const onSlow = () => { if (!low && !fixed) { setShadow(1024); setLow(true); } };
+  useEffect(() => () => { light.cove.dispose(); light.glow.dispose(); release(); }, [light]);
   const registerRoom = useMemo(() => (g, old) => { if (g || parts.current.room === old) parts.current.room = g; if (g) onReady?.(); }, [onReady]);
   const registerPlant = useMemo(() => (g, old) => { if (g || parts.current.plant === old) parts.current.plant = g; }, []);
 
   return (
     <Canvas
       shadows={{ type: THREE.PCFShadowMap, autoUpdate: false }}
-      dpr={low ? [1, 1.5] : [1, 1.75]}
-      frameloop={active ? "always" : "never"}
+      dpr={low ? [1, 1.5] : [1, 2]}
+      frameloop={active ? "demand" : "never"}
       gl={{ antialias: low, powerPreference: "high-performance", toneMapping: low ? THREE.ACESFilmicToneMapping : THREE.NoToneMapping, toneMappingExposure: 1.05 }}
       camera={{ fov: 38, near: 0.05, far: 400, position: [0, 12.2, 0.02] }}
       onCreated={({ gl }) => { gl.toneMappingExposure = 1.05; gl.domElement.style.touchAction = "pan-y"; }}
       key={low ? "low" : "high"}
     >
       <color attach="background" args={[low ? "#09090B" : beforeFilm("#09090B")]} />
-      <PerformanceMonitor bounds={() => [24, 58]} flipflops={2} onDecline={() => { if (!low && !fixed) { setShadow(1024); setLow(true); } }} />
-      <Director progress={progress} parts={parts} light={light} refs={refs} onFrame={onFrame} onLock={onLock} />
+      <Director progress={progress} parts={parts} light={light} refs={refs} kick={kick} onFrame={onFrame} onLock={onLock} onSlow={onSlow} />
       <Look locked={locked} />
       <Sheet sheetRef={refs.sheet} film={!low} />
       <group ref={refs.stage}>
@@ -360,7 +419,7 @@ export default function PavilionScene({ progress, onFrame, onLock, onReady, lock
 
 /** What surfaces reflect: a ray-traced picture of this room, topped up with two soft panels. */
 function RoomLight({ light }) {
-  const [a, b] = useTexture([`${P}floor_light_a.webp`, `${P}floor_light_b.webp`]);
+  const [a, b] = useTexture(FLOOR_LIGHT);
   useLayoutEffect(() => {
     [a, b].forEach((t) => { t.flipY = false; t.colorSpace = THREE.NoColorSpace; t.generateMipmaps = false; t.minFilter = THREE.LinearFilter; t.needsUpdate = true; });
     light.uniforms.uFloorA.value = a;

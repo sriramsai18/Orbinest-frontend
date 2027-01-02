@@ -23,6 +23,7 @@ const _scratchNDC = new THREE.Vector3();
 export function usePanoramaEngine({
   containerRef,
   panoramaUrl,
+  previewUrl,
   initialFov = 75,
   minFov = 30,
   maxFov = 100,
@@ -54,9 +55,11 @@ export function usePanoramaEngine({
   const activePointersRef = useRef(new Map());
   const pinchStartDistRef = useRef(null);
   const flyTargetRef = useRef(null);
+  const wakeRef = useRef(() => {}); // draws the next frame; nothing is drawn while nothing moves
 
   const subscribeFrame = useCallback((callback) => {
     frameListenersRef.current.add(callback);
+    wakeRef.current();
     return () => frameListenersRef.current.delete(callback);
   }, []);
 
@@ -87,15 +90,16 @@ export function usePanoramaEngine({
       -((clientY - rect.top) / rect.height) * 2 + 1
     );
     raycaster.setFromCamera(ndc, camera);
-    const hits = raycaster.intersectObject(sphere, false);
-    if (!hits.length) return null;
-    const point = hits[0].point.clone();
+    // An exact sphere. Testing the mesh misses taps that fall on an edge between two triangles.
+    const point = raycaster.ray.intersectSphere(new THREE.Sphere(sphere.position, sphere.geometry.parameters.radius), new THREE.Vector3());
+    if (!point) return null;
     const { pitch, yaw } = pointToSpherical(point);
     return { pitch, yaw, point };
   }, []);
 
   const focusOn = useCallback((pitch, yaw) => {
     flyTargetRef.current = { pitch: clamp(pitch, minPitch, maxPitch), yaw };
+    wakeRef.current();
   }, [minPitch, maxPitch]);
 
   const setView = useCallback((pitch, yaw) => {
@@ -103,6 +107,7 @@ export function usePanoramaEngine({
     latRef.current = clamp(pitch, minPitch, maxPitch);
     lonRef.current = yaw;
     velocityRef.current = { x: 0, y: 0 };
+    wakeRef.current();
   }, [minPitch, maxPitch]);
 
   const zoomBy = useCallback((delta) => {
@@ -110,6 +115,7 @@ export function usePanoramaEngine({
     if (!camera) return;
     camera.fov = clamp(camera.fov + delta, minFov, maxFov);
     camera.updateProjectionMatrix();
+    wakeRef.current();
   }, [minFov, maxFov]);
 
   useEffect(() => {
@@ -130,7 +136,7 @@ export function usePanoramaEngine({
     camera.position.set(0, 0, 0);
 
     const renderer = new THREE.WebGLRenderer({ antialias: true, alpha: false });
-    renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
+    renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, window.matchMedia("(pointer: coarse)").matches ? 1.5 : 2));
     renderer.setSize(container.clientWidth, container.clientHeight);
     renderer.outputColorSpace = THREE.SRGBColorSpace;
     renderer.toneMapping = THREE.NoToneMapping;
@@ -139,8 +145,7 @@ export function usePanoramaEngine({
     renderer.domElement.style.cursor = "grab";
     renderer.domElement.style.outline = "none";
 
-    // FIX: Increased segments to 256x256 to prevent low-poly distortion on zoom
-    const geometry = new THREE.SphereGeometry(SPHERE_RADIUS, 256, 256);
+    const geometry = new THREE.SphereGeometry(SPHERE_RADIUS, 128, 64);
     geometry.scale(-1, 1, 1);
 
     const material = new THREE.MeshBasicMaterial({ color: 0x111111 });
@@ -161,69 +166,48 @@ export function usePanoramaEngine({
     function applyTextureSettings(tex) {
       tex.colorSpace = THREE.SRGBColorSpace;
 
-      // FIX: Enabled Mipmaps and Trilinear filtering. This stops the GPU from 
+      // Enabled Mipmaps and Trilinear filtering. This stops the GPU from 
       // aggressively blurring the image and prevents aliasing shimmer.
       tex.generateMipmaps = true;
       tex.minFilter = THREE.LinearMipmapLinearFilter;
       tex.magFilter = THREE.LinearFilter;
 
-      // FIX: Enabled Anisotropic Filtering. This makes floors and walls sharp 
+      // Enabled Anisotropic Filtering. This makes floors and walls sharp 
       // when viewed at a grazing angle.
       tex.anisotropy = renderer.capabilities.getMaxAnisotropy();
 
       tex.needsUpdate = true;
     }
 
-    function startTextureLoad(url) {
+    let sharp = false;
+    function startTextureLoad(url, full) {
       loader.load(
         url,
-        (loadedTexture) => {
-          if (disposed) {
-            loadedTexture.dispose();
-            return;
-          }
-          applyTextureSettings(loadedTexture);
-          material.map = loadedTexture;
+        (loaded) => {
+          if (disposed || (sharp && !full)) return loaded.dispose();
+          sharp ||= full;
+          applyTextureSettings(loaded);
+          texture?.dispose();
+          texture = loaded;
+          material.map = loaded;
           material.color.set(0xffffff);
           material.needsUpdate = true;
-          texture = loadedTexture;
           setIsLoading(false);
+          return wake();
         },
         undefined,
-        (err) => {
-          if (disposed) return;
-          setError("Failed to load the panorama image.");
+        () => {
+          if (disposed || !full) return;
+          setError("The panorama did not load. Check your connection and try again.");
           setIsLoading(false);
         }
       );
     }
 
-    async function preflightUrl(url) {
-      try {
-        const res = await fetch(url, { method: "GET", mode: "cors", credentials: "omit", cache: "no-store" });
-        if (res.ok) {
-          const ct = res.headers.get("content-type") || "";
-          if (!ct.startsWith("image/")) return `URL returned HTTP 200 but content-type was "${ct}".`;
-          return null;
-        }
-        return `Storage returned HTTP ${res.status}`;
-      } catch (err) {
-        return `Network or CORS error: ${err?.message || String(err)}`;
-      }
-    }
+    // The small picture first, so there is something to look at, then the sharp one.
+    if (previewUrl) startTextureLoad(previewUrl, false);
+    startTextureLoad(panoramaUrl, true);
 
-    async function loadTexture(url) {
-      const preflightError = await preflightUrl(url);
-      if (disposed) return;
-      if (preflightError) {
-        setError(preflightError);
-        setIsLoading(false);
-        return;
-      }
-      startTextureLoad(url);
-    }
-
-    loadTexture(panoramaUrl);
 
     // Pointer interactions (unchanged)
     function handlePointerDown(event) {
@@ -261,6 +245,7 @@ export function usePanoramaEngine({
       lonRef.current += dLon;
       latRef.current = clamp(latRef.current + dLat, minPitch, maxPitch);
       velocityRef.current = { x: -dLon, y: -dLat };
+      wake();
     }
 
     function endPointer(event) {
@@ -270,6 +255,7 @@ export function usePanoramaEngine({
       if (activePointersRef.current.size === 0) {
         isDraggingRef.current = false;
         renderer.domElement.style.cursor = "grab";
+        wake();
       }
     }
 
@@ -285,6 +271,7 @@ export function usePanoramaEngine({
       if (!cam) return;
       cam.fov = clamp(cam.fov + delta, minFov, maxFov);
       cam.updateProjectionMatrix();
+      wake();
     }
 
     function handleWheel(event) {
@@ -301,7 +288,8 @@ export function usePanoramaEngine({
     dom.addEventListener("wheel", handleWheel, { passive: false });
 
     function animate() {
-      rafRef.current = requestAnimationFrame(animate);
+      rafRef.current = 0;
+      let moving = Boolean(flyTargetRef.current);
       if (flyTargetRef.current) {
         const target = flyTargetRef.current;
         const yawDelta = shortestYawDelta(lonRef.current, target.yaw);
@@ -320,6 +308,7 @@ export function usePanoramaEngine({
           latRef.current = clamp(latRef.current + v.y, minPitch, maxPitch);
           v.x *= dampingFactor;
           v.y *= dampingFactor;
+          moving = true;
         } else {
           v.x = 0; v.y = 0;
         }
@@ -329,8 +318,13 @@ export function usePanoramaEngine({
       camera.lookAt(targetPos);
       renderer.render(scene, camera);
       frameListenersRef.current.forEach((cb) => cb());
+      if (moving) wake();
     }
-    animate();
+    function wake() {
+      if (!disposed && !rafRef.current) rafRef.current = requestAnimationFrame(animate);
+    }
+    wakeRef.current = wake;
+    wake();
 
     const resizeObserver = new ResizeObserver((entries) => {
       const entry = entries[0];
@@ -341,12 +335,15 @@ export function usePanoramaEngine({
       camera.aspect = width / height;
       camera.updateProjectionMatrix();
       renderer.setSize(width, height);
+      wake();
     });
     resizeObserver.observe(container);
 
     return () => {
       disposed = true;
       cancelAnimationFrame(rafRef.current);
+      rafRef.current = 0;
+      wakeRef.current = () => {};
       resizeObserver.disconnect();
       dom.removeEventListener("pointerdown", handlePointerDown);
       dom.removeEventListener("pointermove", handlePointerMove);
@@ -368,7 +365,11 @@ export function usePanoramaEngine({
       raycasterRef.current = null;
       frameListenersRef.current.clear();
     };
-  }, [containerRef, panoramaUrl]);
+    // The other options are only read once, when the room opens.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [containerRef, panoramaUrl, previewUrl]);
+
+  const redraw = useCallback(() => wakeRef.current(), []);
 
   return {
     isLoading,
@@ -379,6 +380,7 @@ export function usePanoramaEngine({
     rendererRef,
     sphereRef,
     subscribeFrame,
+    redraw,
     project,
     raycastAtClient,
     focusOn,

@@ -1,5 +1,8 @@
 /** @type {import('next').NextConfig} */
 const nextConfig = {
+  async redirects() {
+    return [{ source: "/login", destination: "/admin/login", permanent: false }];
+  },
   // Enable Next.js Image optimization for panorama thumbnails and showcase images.
   // This reduces payload size via automatic WebP/AVIF conversion and responsive
   // srcset generation, improving LCP on the public showcase pages.

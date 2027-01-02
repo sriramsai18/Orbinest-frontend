@@ -1,7 +1,7 @@
 "use client";
 
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { AlertTriangle, Loader2, MousePointerClick, Trash2 } from "lucide-react";
+import { AlertTriangle, Loader2, MapPin, Trash2 } from "lucide-react";
 import { usePanoramaEngine } from "@/hooks/usePanoramaEngine.js";
 import { createClient } from "@/lib/supabase/client";
 import HotspotModal from "@/components/HotspotModal";
@@ -15,8 +15,8 @@ import { cn } from "@/lib/utils";
  * Admin360Editor
  * ---------------
  * Extends the panorama viewing experience with an authoring workflow:
- *   - Alt+Click or double-click anywhere on the sphere raycasts the hit
- *     point and converts it to (pitch, yaw)
+ *   - A tap while `placing`, a double-click, or Alt+Click on the sphere
+ *     raycasts the hit point and converts it to (pitch, yaw)
  *   - A metadata modal collects title / description / tag
  *   - The new hotspot is appended to the project's `hotspots` JSONB column
  *     in Supabase, and local state is updated (optimistic, with rollback
@@ -28,6 +28,10 @@ import { cn } from "@/lib/utils";
  * @param {string} props.panoramaUrl             Public URL of the equirectangular image.
  * @param {Hotspot[]} [props.initialHotspots]    Hotspots already saved for this project.
  * @param {(hotspots: Hotspot[]) => void} [props.onHotspotsChange]
+ * @param {string} [props.previewUrl]  Small picture shown while the panorama loads.
+ * @param {boolean} [props.placing]    True: the next tap names a material.
+ * @param {(placing: boolean) => void} [props.onPlacingChange]
+ * @param {boolean} [props.quiet]      Leave the instructions to the screen around it.
  * @param {string} [props.className]
  */
 export default function Admin360Editor({
@@ -35,6 +39,10 @@ export default function Admin360Editor({
   panoramaUrl,
   initialHotspots = [],
   onHotspotsChange,
+  previewUrl,
+  placing = false,
+  onPlacingChange,
+  quiet = false,
   className,
 }) {
   const containerRef = useRef(null);
@@ -55,8 +63,8 @@ export default function Admin360Editor({
     hotspotsRef.current = hotspots;
   }, [hotspots]);
 
-  const { isLoading, error, subscribeFrame, project, raycastAtClient } =
-    usePanoramaEngine({ containerRef, panoramaUrl });
+  const { isLoading, error, subscribeFrame, redraw, project, raycastAtClient } =
+    usePanoramaEngine({ containerRef, panoramaUrl, previewUrl });
 
   // Keep hotspot pins positioned in real time.
   useEffect(() => {
@@ -74,8 +82,14 @@ export default function Admin360Editor({
     });
     return unsubscribe;
   }, [subscribeFrame, project]);
+  useEffect(redraw, [hotspots, redraw]); // a new pin has to be put in its place even if nothing moves
 
-  // Alt+Click or double-click on the panorama places a new hotspot target.
+  const placingRef = useRef(placing);
+  placingRef.current = placing;
+  const doneRef = useRef(onPlacingChange);
+  doneRef.current = onPlacingChange;
+
+  // Where a new material goes.
   useEffect(() => {
     const container = containerRef.current;
     if (!container) return undefined;
@@ -88,8 +102,11 @@ export default function Admin360Editor({
       setModalOpen(true);
     }
 
+    let from = null;
+    function handleDown(event) { from = { x: event.clientX, y: event.clientY }; }
     function handleClick(event) {
-      if (!event.altKey) return;
+      const still = !from || Math.hypot(event.clientX - from.x, event.clientY - from.y) < 8; // a drag also ends in a click
+      if (!still || !(event.altKey || placingRef.current)) return;
       event.preventDefault();
       placeAt(event.clientX, event.clientY);
     }
@@ -99,9 +116,11 @@ export default function Admin360Editor({
       placeAt(event.clientX, event.clientY);
     }
 
+    container.addEventListener("pointerdown", handleDown, true);
     container.addEventListener("click", handleClick);
     container.addEventListener("dblclick", handleDoubleClick);
     return () => {
+      container.removeEventListener("pointerdown", handleDown, true);
       container.removeEventListener("click", handleClick);
       container.removeEventListener("dblclick", handleDoubleClick);
     };
@@ -146,7 +165,7 @@ export default function Admin360Editor({
 
       if (updateError) {
         setHotspots(previousHotspots); // rollback
-        setSaveError(updateError.message || "Could not save this hotspot.");
+        setSaveError("The material was not saved. Check your connection and try again.");
         setIsSaving(false);
         return;
       }
@@ -155,6 +174,7 @@ export default function Admin360Editor({
       setIsSaving(false);
       setModalOpen(false);
       setPendingPoint(null);
+      doneRef.current?.(false);
     },
     [pendingPoint, hotspots, persistHotspots, onHotspotsChange]
   );
@@ -171,7 +191,7 @@ export default function Admin360Editor({
 
       if (updateError) {
         setHotspots(previousHotspots); // rollback
-        setSaveError(updateError.message || "Could not delete this hotspot.");
+        setSaveError("The material is still there. Try again.");
       } else {
         onHotspotsChange?.(nextHotspots);
       }
@@ -187,17 +207,12 @@ export default function Admin360Editor({
   }, [isSaving]);
 
   return (
-    <div
-      className={cn(
-        "relative h-full w-full select-none overflow-hidden bg-black",
-        className
-      )}
-    >
+    <div className={cn("relative h-full w-full select-none overflow-hidden bg-obsidian text-sm", className)}>
       <div
         ref={containerRef}
         role="application"
-        aria-label="360-degree hotspot editor. Hold Alt and click, or double-click, to place a hotspot."
-        className="absolute inset-0 cursor-crosshair"
+        aria-label="Panorama of the room. Double-click a material to name it."
+        className={cn("absolute inset-0", placing && "[&_canvas]:!cursor-crosshair")}
       />
 
       {hotspots.map((hotspot) => (
@@ -210,69 +225,34 @@ export default function Admin360Editor({
           className="absolute left-0 top-0 z-10 will-change-transform"
           style={{ opacity: 0 }}
         >
-          <div className="group relative flex items-center gap-2">
-            <span className="flex h-7 w-7 items-center justify-center rounded-full border border-amber-400/70 bg-black/70 text-[10px] font-medium text-amber-300 backdrop-blur-md">
-              ●
-            </span>
-            <div className="pointer-events-none flex max-w-[10rem] flex-col rounded-md border border-white/10 bg-black/80 px-2 py-1 opacity-0 backdrop-blur-md transition-opacity duration-150 group-hover:pointer-events-auto group-hover:opacity-100">
-              <span className="truncate text-xs text-white">{hotspot.title}</span>
-              <button
-                type="button"
-                onClick={(event) => {
-                  event.stopPropagation();
-                  handleDeleteHotspot(hotspot.id);
-                }}
-                disabled={deletingId === hotspot.id}
-                className="mt-1 flex items-center gap-1 text-[11px] text-red-400 transition-colors hover:text-red-300 disabled:opacity-50"
-              >
-                {deletingId === hotspot.id ? (
-                  <Loader2 className="h-3 w-3 animate-spin" />
-                ) : (
-                  <Trash2 className="h-3 w-3" />
-                )}
-                Remove
+          <details className="group relative">
+            <summary aria-label={hotspot.title} className="flex h-11 w-11 cursor-pointer list-none items-center justify-center rounded-full [&::-webkit-details-marker]:hidden">
+              <span className="h-3 w-3 rounded-full bg-accent shadow-[0_0_0_4px_rgb(249_115_22_/_0.28),0_0_0_5px_rgb(244_244_245_/_0.85)]" />
+            </summary>
+            <div className="glass absolute left-1/2 top-12 z-20 w-max max-w-[15rem] -translate-x-1/2 rounded-xl px-4 py-3">
+              <p className="font-semibold leading-snug">{hotspot.title}</p>
+              {hotspot.description && <p className="mt-1 text-xs text-slate">{hotspot.description}</p>}
+              <button type="button" onClick={() => handleDeleteHotspot(hotspot.id)} disabled={deletingId === hotspot.id} className="btn btn-text -mb-2 -ml-2 mt-1">
+                {deletingId === hotspot.id ? <Loader2 className="animate-spin" /> : <Trash2 />}Remove
               </button>
             </div>
-          </div>
+          </details>
         </div>
       ))}
 
-      <div className="pointer-events-none absolute inset-x-0 top-4 z-10 flex justify-center">
-        <div className="flex items-center gap-2 rounded-full border border-white/10 bg-black/60 px-4 py-2 text-xs text-white/70 backdrop-blur-md">
-          <MousePointerClick className="h-3.5 w-3.5" />
-          Hold Alt and click, or double-click, to place a hotspot
-        </div>
-      </div>
-
-      {saveError && (
-        <div className="absolute inset-x-4 top-16 z-10 flex items-center gap-2 rounded-md border border-red-500/30 bg-red-950/60 px-3 py-2 text-xs text-red-300 backdrop-blur-md">
-          <AlertTriangle className="h-3.5 w-3.5 shrink-0" />
-          {saveError}
+      {!quiet && !error && !isLoading && (
+        <div className="pointer-events-none absolute inset-x-4 z-10 flex flex-col items-center gap-3" style={{ bottom: "var(--safe-bottom)" }}>
+          {placing && <p className="text-lg font-semibold [text-shadow:0_1px_12px_#09090B]" aria-live="polite">Tap the material you want to name.</p>}
+          <button type="button" onClick={() => onPlacingChange?.(!placing)} className={`btn pointer-events-auto ${placing ? "btn-quiet glass" : "btn-primary"}`}>{!placing && <MapPin />}{placing ? "Cancel" : "Add Material Hotspot"}</button>
         </div>
       )}
 
-      {isLoading && (
-        <div className="absolute inset-0 z-20 flex flex-col items-center justify-center gap-3 bg-black text-white/70">
-          <Loader2 className="h-6 w-6 animate-spin" />
-          <p className="text-sm tracking-wide">Loading room…</p>
-        </div>
-      )}
+      {saveError && !modalOpen && <p role="alert" className="notice glass absolute inset-x-4 top-4 z-10 mx-auto max-w-[34em]"><AlertTriangle />{saveError}</p>}
 
-      {error && (
-        <div className="absolute inset-0 z-20 flex flex-col items-center justify-center gap-3 bg-black px-6 text-center text-white/80">
-          <AlertTriangle className="h-6 w-6 text-amber-400" />
-          <p className="max-w-xs text-sm">{error}</p>
-        </div>
-      )}
+      {isLoading && <p role="status" className="absolute inset-0 z-20 flex items-center justify-center gap-3 bg-obsidian text-slate"><Loader2 className="h-5 w-5 animate-spin" />Loading the room</p>}
+      {error && <p role="alert" className="absolute inset-0 z-20 flex flex-col items-center justify-center gap-3 bg-obsidian px-6 text-center"><AlertTriangle className="h-6 w-6 text-accent" />{error}</p>}
 
-      <HotspotModal
-        open={modalOpen}
-        pendingPoint={pendingPoint}
-        onClose={closeModal}
-        onSubmit={handleCreateHotspot}
-        isSaving={isSaving}
-        errorMessage={saveError}
-      />
+      <HotspotModal open={modalOpen} pendingPoint={pendingPoint} onClose={closeModal} onSubmit={handleCreateHotspot} isSaving={isSaving} errorMessage={saveError} />
     </div>
   );
 }

@@ -12,7 +12,7 @@ import { pointToSpherical, shortestYawDelta } from "@/lib/threeUtils";
 // the back of the phone (where the rear camera lens is) rather than out the
 // top of the screen. This is the same construction three.js's classic
 // DeviceOrientationControls example used — standard, well-tested math, not
-// something bespoke to this app.
+// something made for this app.
 const Q1 = new THREE.Quaternion(-Math.sqrt(0.5), 0, 0, Math.sqrt(0.5));
 const ZEE = new THREE.Vector3(0, 0, 1);
 const FORWARD = new THREE.Vector3(0, 0, -1);
@@ -247,6 +247,8 @@ export function useDeviceOrientation() {
     if (lastReadingRef.current) {
       // Re-anchor current pointing direction as yaw = 0
       yawOffsetRef.current = ((yawOffsetRef.current + lastReadingRef.current.yaw + 540) % 360) - 180;
+      lastReadingRef.current.yaw = 0;
+      orientationRef.current = { ...orientationRef.current, yaw: 0 };
     }
   }, []);
 

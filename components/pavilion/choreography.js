@@ -33,6 +33,30 @@ export function cameraAt(p, out) {
   return out;
 }
 
+/**
+ * While the opening headline shows, the drawing moves aside for it: to the
+ * right on wide screens, up on tall ones.
+ * @returns {{ x: number, z: number, back: number, outside: number }} metres to shift, and how much further away to stand
+ */
+export function framing(p, aspect) {
+  const aside = 1 - smooth(0.06, 0.17, p), outside = 1 - smooth(0.17, 0.3, p), wide = aspect > 1.55;
+  const tall = Math.min(1, Math.max(0, (1.2 - aspect) / 0.6));
+  const fit = 1 + (Math.max(1, 5 / (Math.tan((19 * Math.PI) / 180) * aspect * 12.2)) - 1) * outside;
+  return {
+    x: wide ? -2.9 * aside : 0,
+    z: wide ? 0 : (1.5 + 1.9 * tall) * aside,
+    back: (1 + (wide ? 0.14 : 0.14 + Math.min(0.7, 1.14 * (1 - tall))) * aside) * fit,
+    outside,
+  };
+}
+
+/** Where the plan lies on screen before anything moves, so a picture of it can stand in until the 3D starts. */
+export function openingPlan(width, height) {
+  const { x, z, back } = framing(0, width / height), camera = cameraAt(0, new Array(7));
+  const scale = height / 2 / Math.tan((camera[6] * Math.PI) / 360) / (camera[1] * back + 0.02); // pixels for a metre
+  return { scale, left: width / 2 - x * scale, top: height / 2 - z * scale };
+}
+
 export const wallsAt = (p) => smooth(0.055, 0.2, p);
 export const floorAt = (p) => smooth(0.05, 0.14, p);
 export const ceilingAt = (p) => smooth(0.303, 0.33, p);

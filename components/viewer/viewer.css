@@ -1,15 +1,8 @@
-@font-face { font-family: "Viewer Inter"; src: url("/fonts/inter-latin-wght-normal.woff2") format("woff2"); font-weight: 100 900; font-display: swap; }
-@font-face { font-family: "Viewer Mono"; src: url("/fonts/jetbrains-mono-latin-wght-normal.woff2") format("woff2"); font-weight: 100 800; font-display: swap; }
 
-.viewer { font-family: "Viewer Inter", Inter, system-ui, sans-serif; -webkit-tap-highlight-color: transparent; overscroll-behavior: none; }
-.font-viewer-mono { font-family: "Viewer Mono", "JetBrains Mono", ui-monospace, monospace; font-variant-numeric: tabular-nums; }
+.viewer { -webkit-tap-highlight-color: transparent; overscroll-behavior: none; }
 
-.viewer .glass {
-  background: rgba(14, 14, 17, 0.78); border: 1px solid rgba(255, 255, 255, 0.1);
-  -webkit-backdrop-filter: blur(18px); backdrop-filter: blur(18px);
-}
-.viewer-safe-top { top: max(0.75rem, env(safe-area-inset-top)); }
-.viewer-safe-bottom { bottom: max(0.9rem, env(safe-area-inset-bottom)); }
+.viewer-safe-top { top: var(--safe-top); }
+.viewer-safe-bottom { bottom: var(--safe-bottom); }
 @media (min-width: 640px) { .viewer-safe-top, .viewer-safe-bottom { margin-block: 0.5rem; } }
 
 .viewer-focus:focus-visible { outline: 2px solid #f4f4f5; outline-offset: 2px; }

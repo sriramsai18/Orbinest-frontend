@@ -1,0 +1,50 @@
+/* Everything is measured in --u, 1/380 of the artwork's width, so it stays in
+   proportion on any screen. Only transform and opacity move. */
+.splash {
+  --s: min(72vw, 480px, 78svh);
+  --u: calc(var(--s) / 380);
+  position: fixed; inset: 0; z-index: 9999; display: grid; place-items: center; overflow: hidden;
+  padding: env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left);
+  background: #09090b; user-select: none; transition: opacity 0.8s cubic-bezier(0.4, 0, 0.2, 1); will-change: opacity;
+}
+@media (min-width: 768px) { .splash { --s: min(42vw, 560px, 78svh); } }
+@media (min-width: 768px) and (max-width: 1100px) and (orientation: portrait) { .splash { --s: min(64vw, 560px, 78svh); } }
+.splash[data-leaving] { opacity: 0; pointer-events: none; }
+
+.splash-art { position: relative; width: var(--s); height: var(--s); transition: transform 0.8s cubic-bezier(0.4, 0, 0.2, 1); }
+.splash[data-leaving] .splash-art { transform: scale(1.07); }
+
+/* Three rings that share one point on their edge, like the blades of an aperture. */
+.splash-ring {
+  position: absolute; right: calc(50% - 4 * var(--u)); top: calc(50% - 13 * var(--u) - var(--d) / 2); width: var(--d); height: var(--d);
+  border: max(1.5px, 1.5 * var(--u)) solid #f97316; border-radius: 50%; transform-origin: 100% 50%; will-change: transform, opacity;
+  transform: rotate(var(--to)); animation: splash-turn 2.3s cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+.splash-ring-1 { --d: calc(190 * var(--u)); --from: -385deg; --to: -25deg; --o: 0.62; }
+.splash-ring-2 { --d: calc(200 * var(--u)); --from: 345deg; --to: 45deg; --o: 0.46; }
+.splash-ring-3 { --d: calc(210 * var(--u)); --from: -150deg; --to: -60deg; --o: 0.36; }
+@keyframes splash-turn { from { transform: rotate(var(--from)); opacity: 0; } 18% { opacity: var(--o); } to { transform: rotate(var(--to)); opacity: var(--o); } }
+
+.splash-disc {
+  position: absolute; left: calc(50% + 18 * var(--u)); top: calc(50% - 68 * var(--u)); width: calc(160 * var(--u)); height: calc(160 * var(--u));
+  border-radius: 50%; background: radial-gradient(circle at 44% 42%, #fb8430 0%, #f97316 52%, #c2540a 100%); will-change: transform, opacity;
+  animation: splash-disc 0.9s cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+@keyframes splash-disc { from { transform: scale(0.8); opacity: 0; } to { transform: none; opacity: 1; } }
+
+.splash-name {
+  position: absolute; left: 50%; top: 50%; display: flex; transform: translate(-50%, calc(-50% + 40 * var(--u))); margin: 0;
+  font-size: calc(43 * var(--u)); font-weight: 300; line-height: 1; letter-spacing: 0.34em; padding-left: 0.34em; color: #fff;
+}
+.splash-name span, .splash-name b, .splash-line { will-change: transform, opacity; animation: splash-letter 0.75s cubic-bezier(0.22, 1, 0.36, 1) both; }
+.splash-name span { display: block; text-shadow: 0 0.04em 0.3em rgba(9, 9, 11, 0.75); animation-delay: calc(1.15s + var(--i) * 55ms); }
+.splash-name b { position: absolute; right: -0.16em; top: -0.2em; font-weight: 500; font-size: 0.78em; letter-spacing: 0; color: #f97316; animation-delay: 1.65s; }
+.splash-line {
+  position: absolute; left: 50%; top: 50%; margin: 0; white-space: nowrap; color: #f4f4f5; font-size: max(12px, calc(13 * var(--u))); letter-spacing: 0.2em;
+  translate: -50% calc(74 * var(--u)); text-shadow: 0 1px 10px #09090b; animation-delay: 1.75s;
+}
+@keyframes splash-letter { from { transform: translateY(0.5em); opacity: 0; } to { transform: none; opacity: 1; } }
+
+@media (prefers-reduced-motion: reduce) {
+  .splash-ring { --from: var(--to) !important; }
+}

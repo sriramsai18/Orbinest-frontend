@@ -1,7 +1,8 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
-import { Loader2, MapPin, X } from "lucide-react";
+import { createPortal } from "react-dom";
+import { AlertTriangle, Loader2 } from "lucide-react";
 
 /**
  * HotspotModal
@@ -61,7 +62,7 @@ export default function HotspotModal({
     event.preventDefault();
     const trimmedTitle = title.trim();
     if (!trimmedTitle) {
-      setValidationError("Give this hotspot a title.");
+      setValidationError("Give the material a name.");
       return;
     }
     setValidationError(null);
@@ -72,125 +73,32 @@ export default function HotspotModal({
     });
   }
 
-  return (
-    <div
-      className="fixed inset-0 z-50 flex items-center justify-center bg-black/70 p-4 backdrop-blur-sm"
-      role="dialog"
-      aria-modal="true"
-      aria-labelledby="hotspot-modal-title"
-      onClick={() => !isSaving && onClose()}
-    >
-      <div
-        className="w-full max-w-sm rounded-xl border border-white/10 bg-neutral-950 p-6 shadow-2xl"
-        onClick={(event) => event.stopPropagation()}
-      >
-        <div className="flex items-start justify-between gap-4">
-          <div>
-            <h2
-              id="hotspot-modal-title"
-              className="text-base font-medium text-white"
-            >
-              New hotspot
-            </h2>
-            <p className="mt-1 flex items-center gap-1.5 text-xs text-white/40">
-              <MapPin className="h-3.5 w-3.5" />
-              pitch {pendingPoint.pitch.toFixed(1)}°, yaw{" "}
-              {pendingPoint.yaw.toFixed(1)}°
-            </p>
-          </div>
-          <button
-            type="button"
-            onClick={onClose}
-            disabled={isSaving}
-            aria-label="Cancel"
-            className="shrink-0 text-white/40 transition-colors hover:text-white disabled:opacity-40"
-          >
-            <X className="h-4 w-4" />
-          </button>
+  const field = (value, set) => ({ value, onChange: (event) => set(event.target.value), disabled: isSaving, className: "field" });
+
+  // Outside the panorama, so nothing drawn over the panorama can cover it.
+  return createPortal(
+    <div className="fixed inset-0 z-50 flex items-end justify-center bg-obsidian/70 p-4 text-sm sm:items-center" role="dialog" aria-modal="true" aria-labelledby="hotspot-modal-title" onClick={() => !isSaving && onClose()}>
+      <form className="glass max-h-full w-full max-w-[28em] space-y-5 overflow-y-auto rounded-2xl p-6" onClick={(event) => event.stopPropagation()} onSubmit={handleSubmit} noValidate>
+        <h2 id="hotspot-modal-title" className="text-xl font-medium">What is it?</h2>
+        <div>
+          <label htmlFor="hotspot-title" className="label">Material or piece</label>
+          <input id="hotspot-title" ref={titleInputRef} type="text" placeholder="Burma teak, matt oil" {...field(title, setTitle)} />
         </div>
-
-        <form className="mt-5 space-y-4" onSubmit={handleSubmit}>
-          <div>
-            <label
-              htmlFor="hotspot-title"
-              className="mb-1.5 block text-xs uppercase tracking-wide text-white/50"
-            >
-              Title
-            </label>
-            <input
-              id="hotspot-title"
-              ref={titleInputRef}
-              type="text"
-              value={title}
-              onChange={(event) => setTitle(event.target.value)}
-              placeholder="Italian marble console"
-              disabled={isSaving}
-              className="w-full rounded-md border border-white/15 bg-black/40 px-3 py-2 text-sm text-white placeholder:text-white/30 focus:border-white/40 focus:outline-none disabled:opacity-50"
-            />
-          </div>
-
-          <div>
-            <label
-              htmlFor="hotspot-description"
-              className="mb-1.5 block text-xs uppercase tracking-wide text-white/50"
-            >
-              Description
-            </label>
-            <textarea
-              id="hotspot-description"
-              rows={3}
-              value={description}
-              onChange={(event) => setDescription(event.target.value)}
-              placeholder="Hand-carved console table sourced from Carrara, Italy."
-              disabled={isSaving}
-              className="w-full resize-none rounded-md border border-white/15 bg-black/40 px-3 py-2 text-sm text-white placeholder:text-white/30 focus:border-white/40 focus:outline-none disabled:opacity-50"
-            />
-          </div>
-
-          <div>
-            <label
-              htmlFor="hotspot-tag"
-              className="mb-1.5 block text-xs uppercase tracking-wide text-white/50"
-            >
-              Tag / price (optional)
-            </label>
-            <input
-              id="hotspot-tag"
-              type="text"
-              value={tag}
-              onChange={(event) => setTag(event.target.value)}
-              placeholder="$4,200"
-              disabled={isSaving}
-              className="w-full rounded-md border border-white/15 bg-black/40 px-3 py-2 text-sm text-white placeholder:text-white/30 focus:border-white/40 focus:outline-none disabled:opacity-50"
-            />
-          </div>
-
-          {(validationError || errorMessage) && (
-            <p className="text-xs text-red-400">
-              {validationError || errorMessage}
-            </p>
-          )}
-
-          <div className="flex items-center justify-end gap-2 pt-1">
-            <button
-              type="button"
-              onClick={onClose}
-              disabled={isSaving}
-              className="rounded-md px-3 py-2 text-sm text-white/60 transition-colors hover:text-white disabled:opacity-40"
-            >
-              Cancel
-            </button>
-            <button
-              type="submit"
-              disabled={isSaving}
-              className="flex items-center gap-2 rounded-md bg-white px-4 py-2 text-sm font-medium text-black transition-opacity hover:opacity-90 disabled:opacity-60"
-            >
-              {isSaving && <Loader2 className="h-3.5 w-3.5 animate-spin" />}
-              {isSaving ? "Saving…" : "Save hotspot"}
-            </button>
-          </div>
-        </form>
-      </div>
-    </div>
+        <div>
+          <label htmlFor="hotspot-description" className="label">Details</label>
+          <textarea id="hotspot-description" rows={3} placeholder="18 mm veneer on marine ply, grain runs upwards" {...field(description, setDescription)} />
+        </div>
+        <div>
+          <label htmlFor="hotspot-tag" className="label">Supplier or price <span className="font-normal text-slate">(optional)</span></label>
+          <input id="hotspot-tag" type="text" {...field(tag, setTag)} />
+        </div>
+        {(validationError || errorMessage) && <p role="alert" className="notice"><AlertTriangle />{validationError || errorMessage}</p>}
+        <div className="flex justify-end gap-2">
+          <button type="button" onClick={onClose} disabled={isSaving} className="btn btn-text">Cancel</button>
+          <button type="submit" disabled={isSaving} className="btn btn-primary">{isSaving && <Loader2 className="animate-spin" />}{isSaving ? "Saving" : "Save"}</button>
+        </div>
+      </form>
+    </div>,
+    document.body
   );
 }

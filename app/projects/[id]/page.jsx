@@ -28,30 +28,14 @@ const loadTour = cache(async (id) => {
 export async function generateMetadata({ params }) {
   const { id } = await params;
   const tour = await loadTour(id);
-  if (!tour) return { title: "Not Found — Orbinest°" };
+  if (!tour) return { title: "Tour not found | Orbinest°" };
 
   const robots = tour.is_preview ? { index: false, follow: false } : undefined;
   const room = tour.rooms.find((r) => r.id === tour.room_id);
-
-  if (room) {
-    const descriptor = [room.style_category, room.location]
-      .filter(Boolean)
-      .join(" · ");
-
-    return {
-      title: `${room.title} — Orbinest°`,
-      description: descriptor
-        ? `${descriptor}. Explore this room in an interactive 360° tour by Orbinest°.`
-        : `Explore ${room.title} in an interactive 360° tour by Orbinest°.`,
-      robots,
-    };
-  }
-
-  return {
-    title: `${tour.project.name} (${tour.project.property_type}) — Orbinest°`,
-    description: `Explore the dynamic 360° virtual rooms of ${tour.project.name} designed by Orbinest°.`,
-    robots,
-  };
+  const place = (name, location) => `Look around ${name}${location ? ` in ${location}` : ""} in 360°.`;
+  return room
+    ? { title: `${room.title} | Orbinest°`, description: place(room.title, room.location), robots }
+    : { title: `${tour.project.name} | Orbinest°`, description: place(tour.project.name, tour.project.location), robots };
 }
 
 export default async function ProjectPage({ params }) {
@@ -62,10 +46,10 @@ export default async function ProjectPage({ params }) {
   const room = tour.rooms.find((r) => r.id === tour.room_id);
 
   return (
-    <div className="font-body">
+    <div style={tour.is_preview ? { "--banner": "2.25rem" } : undefined}>
       {tour.is_preview && (
-        <p className="bg-[#B9975B] px-4 py-2 text-center text-xs font-medium text-black">
-          Preview. Only your team can see this until you publish it.
+        <p className="flex h-9 items-center justify-center bg-accent px-4 text-xs font-semibold text-obsidian">
+          Preview. Only your team can see this page.
         </p>
       )}
       {room ? (

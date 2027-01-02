@@ -54,10 +54,10 @@ export default function FloorplanRadar({ flat, activeId, coneRef, wedgeRef, onSe
             className="group cursor-pointer outline-none"
           >
             <title>{name}</title>
-            <rect x={rect.x} y={-rect.y - rect.d} width={rect.w} height={rect.d} fill="transparent" className="group-hover:fill-white/[0.07] group-focus-visible:fill-white/15" />
+            <rect x={rect.x} y={-rect.y - rect.d} width={rect.w} height={rect.d} fill="transparent" className="group-hover:fill-alabaster/[0.07] group-focus-visible:fill-alabaster/15" />
             <circle
               cx={camera.x} cy={-camera.y} r={id === activeId ? 0.42 : 0.34}
-              fill={id === activeId ? "#F97316" : "#52525B"} stroke="#F4F4F5" strokeWidth={id === activeId ? 1.5 : 0}
+              fill={id === activeId ? "#F97316" : "rgb(161 161 170 / 0.55)"} stroke="#F4F4F5" strokeWidth={id === activeId ? 1.5 : 0}
               vectorEffect="non-scaling-stroke" className="transition-[fill] duration-300 group-hover:stroke-[1.5]"
             />
           </g>

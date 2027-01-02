@@ -18,7 +18,7 @@ function Toggle({ label, pressed, onClick, children }) {
     <button
       type="button" aria-pressed={pressed} aria-label={label} title={label} onClick={onClick}
       className={`viewer-focus flex h-11 w-11 shrink-0 items-center justify-center rounded-full transition-colors ${
-        pressed ? "bg-[#F97316]/20 text-[#F97316]" : "text-[#A1A1AA] hover:bg-white/10 hover:text-[#F4F4F5]"
+        pressed ? "bg-accent/20 text-accent" : "text-slate hover:bg-alabaster/10 hover:text-alabaster"
       }`}
     >
       {children}
@@ -150,7 +150,7 @@ export default function SpatialViewer({ flat, startRoom, askForMotion }) {
       if (document.fullscreenElement) await document.exitFullscreen();
       else await shellRef.current.requestFullscreen({ navigationUI: "hide" });
     } catch {
-      say("This browser doesn’t allow full screen here.");
+      say("This browser does not allow full screen here.");
     }
   };
 
@@ -170,7 +170,7 @@ export default function SpatialViewer({ flat, startRoom, askForMotion }) {
   const detail = picture?.state === "ready" ? resolutionName(picture.width) : picture?.state === "missing" ? "No panorama yet" : "Loading panorama";
 
   return (
-    <div ref={shellRef} className="viewer fixed inset-0 overflow-clip bg-[#09090B] text-[#F4F4F5]" onKeyDown={onKeyDown}>
+    <div ref={shellRef} className="viewer fixed inset-0 overflow-clip bg-obsidian text-alabaster" onKeyDown={onKeyDown}>
       <div
         ref={hostRef} tabIndex={0} role="group"
         aria-label={`360° view of the ${room.name}. Use the arrow keys to look around, and plus or minus to zoom.`}
@@ -178,7 +178,7 @@ export default function SpatialViewer({ flat, startRoom, askForMotion }) {
       />
       {broken && (
         <p className="absolute inset-0 flex items-center justify-center px-8 text-center text-base">
-          This browser can’t show 3D. Open the tour in an up-to-date Chrome, Safari, Edge or Firefox.
+          This browser cannot show 3D. Open the tour in an up-to-date Chrome, Safari, Edge or Firefox.
         </p>
       )}
 
@@ -192,8 +192,8 @@ export default function SpatialViewer({ flat, startRoom, askForMotion }) {
           >
             <button type="button" onClick={() => goTo(portal.target.id, portal.yaw)} className="group pointer-events-auto absolute -translate-x-1/2 cursor-pointer outline-none">
               <span className="viewer-rings" aria-hidden="true"><i /><i /><i /><b /></span>
-              <span className="glass viewer-portal-label whitespace-nowrap rounded-full px-4 py-2 text-[13px] font-medium text-[#F4F4F5] transition-colors group-hover:border-[#F97316] group-focus-visible:border-[#F97316]">
-                Enter {portal.target.name} <span className="text-[#F97316]">→</span>
+              <span className="glass viewer-portal-label whitespace-nowrap rounded-full px-4 py-2 text-sm font-medium text-alabaster transition-colors group-hover:border-accent group-focus-visible:border-accent">
+                Enter {portal.target.name} <span className="text-accent">→</span>
               </span>
             </button>
           </div>
@@ -203,15 +203,15 @@ export default function SpatialViewer({ flat, startRoom, askForMotion }) {
       {/* Name, room, size */}
       <header className="viewer-safe-top pointer-events-none absolute left-3 right-[9.75rem] sm:left-5 sm:right-auto">
         <div className="glass flex w-fit max-w-full flex-col gap-x-4 gap-y-1 rounded-2xl px-4 py-3 sm:flex-row sm:items-center">
-          <p className="text-[13px] font-semibold tracking-[0.22em] text-[#F97316] sm:text-[15px]">
-            ORBINEST<span className="text-[#F4F4F5]">°</span>
+          <p className="wordmark text-sm">
+            ORBINEST<span>°</span>
           </p>
-          <span className="hidden h-8 w-px bg-white/10 sm:block" aria-hidden="true" />
+          <span className="hidden h-8 w-px bg-alabaster/10 sm:block" aria-hidden="true" />
           <div className="min-w-0">
-            <h1 className="text-sm font-semibold leading-tight text-[#F4F4F5]">
+            <h1 className="text-sm font-semibold leading-tight text-alabaster">
               <span className="hidden sm:inline">{flat.name}, </span>{room.name}
             </h1>
-            <p className="mt-1 font-viewer-mono text-[11.5px] leading-snug text-[#A1A1AA]">
+            <p className="mt-1 mono text-xs leading-snug text-slate">
               {size && <span className="whitespace-nowrap">{size}</span>}
               {size && <span className="hidden sm:inline"> • </span>}
               <span className="block whitespace-nowrap sm:inline">{detail}</span>
@@ -226,7 +226,7 @@ export default function SpatialViewer({ flat, startRoom, askForMotion }) {
 
       {/* Rooms and controls */}
       <div className="viewer-safe-bottom pointer-events-none absolute inset-x-3 flex flex-col items-center gap-2.5">
-        <p role="status" className={`glass max-w-[22rem] rounded-2xl px-4 py-2.5 text-center text-[13px] leading-snug transition-opacity ${note ? "opacity-100" : "opacity-0"}`}>
+        <p role="status" className={`glass max-w-[22rem] rounded-2xl px-4 py-2.5 text-center text-sm leading-snug transition-opacity ${note ? "opacity-100" : "opacity-0"}`}>
           {note || "\u00a0"}
         </p>
         <div ref={dockRef} className="pointer-events-auto flex max-w-full flex-col items-center gap-2.5 md:flex-row">
@@ -239,8 +239,8 @@ export default function SpatialViewer({ flat, startRoom, askForMotion }) {
             {flat.rooms.map((r) => (
               <button
                 key={r.id} type="button" aria-current={r.id === activeId ? "true" : undefined} onClick={() => visit(r.id)}
-                className={`viewer-focus h-11 shrink-0 whitespace-nowrap rounded-full px-3.5 text-[13px] transition-colors sm:px-5 sm:text-sm ${
-                  r.id === activeId ? "bg-[#F97316] font-bold text-[#09090B]" : "font-medium text-[#A1A1AA] hover:text-[#F4F4F5]"
+                className={`viewer-focus h-11 shrink-0 whitespace-nowrap rounded-full px-3.5 text-sm transition-colors sm:px-5 ${
+                  r.id === activeId ? "bg-accent font-bold text-obsidian" : "font-medium text-slate hover:text-alabaster"
                 }`}
               >
                 <span className="sm:hidden">{r.short || r.name}</span><span className="hidden sm:inline">{r.name}</span>
@@ -251,11 +251,11 @@ export default function SpatialViewer({ flat, startRoom, askForMotion }) {
       </div>
 
       {/* Camera readout */}
-      <dl className="glass viewer-safe-bottom pointer-events-none absolute left-5 hidden items-center gap-5 rounded-full px-5 py-3 font-viewer-mono text-xs text-[#A1A1AA] xl:flex">
+      <dl className="glass viewer-safe-bottom pointer-events-none absolute left-5 hidden items-center gap-5 rounded-full px-5 py-3 mono text-xs text-slate xl:flex">
         {[["YAW", yawRef, "000"], ["PITCH", pitchRef, "+00"], ["FOV", fovRef, "75"]].map(([label, ref, first]) => (
           <div key={label} className="flex gap-2">
             <dt>{label}</dt>
-            <dd className="text-[#F4F4F5]"><span ref={ref}>{first}</span><span className="text-[#F97316]">°</span></dd>
+            <dd className="text-alabaster"><span ref={ref}>{first}</span><span className="text-accent">°</span></dd>
           </div>
         ))}
       </dl>

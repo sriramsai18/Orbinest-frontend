@@ -5,20 +5,19 @@ import dynamic from "next/dynamic";
 import Link from "next/link";
 import gsap from "gsap";
 import { ScrollTrigger } from "gsap/ScrollTrigger";
-import { Vector3 } from "three";
 import FloorplanRadar, { conePath } from "@/components/viewer/FloorplanRadar";
-import { shotAt } from "./choreography";
+import { openingPlan, shotAt } from "./choreography";
+import { showFirstFrame } from "@/lib/firstFrame";
 import { clock, kelvin, smooth, solar } from "@/lib/pavilion/daylight";
 import { EYE, MATERIALS, RADAR } from "@/lib/pavilion/plan";
-import "@/components/viewer/viewer.css";
 import "./pavilion.css";
 
 const PavilionScene = dynamic(() => import("./Scene"), { ssr: false });
 
 const SHOTS = [
-  { badge: "01 // SPATIAL EXTRUSION", title: "Walk your clients through a room before they visit it.", text: "Orbinest turns rooms into 360° tours for interior designers and builders. Scroll to watch one take shape." },
-  { badge: "02 // MATERIAL & INTERIOR CURATION", title: "Every material, named.", text: "Mark the stone, the fabric and the timber right where your clients see them." },
-  { badge: "03 // DAYLIGHT & SHADOW STUDY", title: "One room, from morning to evening.", text: null },
+  { badge: "01 // SPATIAL EXTRUSION", title: "Let clients stand in the room before they visit.", text: "We turn finished rooms into 360° tours for interior designers and builders. Scroll, and this plan becomes one." },
+  { badge: "02 // MATERIAL & INTERIOR CURATION", title: "The stone has a name. So does the timber.", text: "Pin a material where it sits in the room. Clients tap it and read what it is." },
+  { badge: "03 // DAYLIGHT & SHADOW STUDY", title: "See where the sun falls at four o’clock.", text: null },
   { badge: null, title: null, text: null },
 ];
 const WORDS = [[-1, -0.5, 0.055, 0.1], [0.43, 0.46, 0.5, 0.53], [0.53, 0.555, 0.58, 0.615]];
@@ -39,6 +38,7 @@ export default function HomePavilion() {
   const sun = { time: useRef(null), az: useRef(null), el: useRef(null), k: useRef(null), bar: useRef(null), panel: useRef(null) };
   const coneRef = useRef(null), wedgeRef = useRef(null), yawRef = useRef(null), lockHud = useRef(null), barRef = useRef(null);
   const [mode, setMode] = useState("wait"); // wait | live | still
+  const planRef = useRef(null), kick = useRef(null);
   const [low, setLow] = useState(false);
   const [fixed, setFixed] = useState(false); // ?quality=high or ?quality=low keeps one pipeline
   const [ready, setReady] = useState(false);
@@ -55,24 +55,35 @@ export default function HomePavilion() {
     const tween = gsap.to(progress.current, {
       p: 1, ease: "none",
       scrollTrigger: { trigger: trackRef.current, start: "top top", end: "bottom bottom", scrub: calm ? true : 1.2 },
+      onUpdate: () => kick.current?.(),
     });
     const seen = new IntersectionObserver(([e]) => setActive(e.isIntersecting));
     seen.observe(trackRef.current);
     return () => { tween.scrollTrigger?.kill(); tween.kill(); seen.disconnect(); };
   }, [mode]);
 
+  // A 20 KB picture of the plan lies exactly where the 3D will draw it.
+  useEffect(() => {
+    if (ready || mode === "still") return undefined;
+    const place = () => {
+      const stage = stageRef.current, img = planRef.current;
+      if (!stage || !img) return;
+      const { scale, left, top } = openingPlan(stage.clientWidth, stage.clientHeight);
+      Object.assign(img.style, { width: `${11.6 * scale}px`, height: `${9.2 * scale}px`, transform: `translate(${left - 5.8 * scale}px, ${top - 4.6 * scale}px)`, visibility: "visible" });
+    };
+    place();
+    window.addEventListener("resize", place);
+    return () => window.removeEventListener("resize", place);
+  }, [ready, mode]);
   const onReady = useCallback(() => setReady(true), []);
   const onLock = useCallback((value) => { setLocked(value); if (!value) setOpen(null); }, []);
 
-  const scratch = useRef({ v: new Vector3(), d: new Vector3(), shot: -1, hfov: 0 });
-  const onFrame = useCallback(({ p, hour, camera, size }) => {
+  const scratch = useRef({ shot: -1, hfov: 0 });
+  const onFrame = useCallback(({ p, hour, size, fov, yaw, project }) => {
     const s = scratch.current, show = (el, o) => { if (el) { el.style.opacity = o; el.style.visibility = o < 0.02 ? "hidden" : "visible"; } };
     const place = (el, point, o) => {
       if (!el) return;
-      s.v.set(...point).applyMatrix4(camera.matrixWorldInverse);
-      const ahead = s.v.z < -0.1;
-      s.v.applyMatrix4(camera.projectionMatrix);
-      const x = (s.v.x * 0.5 + 0.5) * size.width, y = (-s.v.y * 0.5 + 0.5) * size.height;
+      const { ahead, x, y } = project(point);
       const inside = ahead && x > 12 && x < size.width - 12 && y > 70 && y < size.height - 60;
       show(el, inside ? o : 0);
       el.style.transform = `translate3d(${x.toFixed(1)}px, ${y.toFixed(1)}px, 0)`;
@@ -100,8 +111,7 @@ export default function HomePavilion() {
       place(pins.current.get(m.id), m.pin || m.point, lock);
     });
     if (lock > 0) {
-      camera.getWorldDirection(s.d);
-      const yaw = (Math.atan2(s.d.x, -s.d.z) * 180) / Math.PI, hfov = (2 * Math.atan(Math.tan((camera.fov * Math.PI) / 360) * (size.width / size.height)) * 180) / Math.PI;
+      const hfov = (2 * Math.atan(Math.tan((fov * Math.PI) / 360) * (size.width / size.height)) * 180) / Math.PI;
       coneRef.current?.setAttribute("transform", `rotate(${yaw.toFixed(2)})`);
       if (Math.abs(hfov - s.hfov) > 0.3) { s.hfov = hfov; wedgeRef.current?.setAttribute("d", conePath(hfov, 3.4)); }
       if (yawRef.current) yawRef.current.textContent = String(Math.round((yaw + 360) % 360)).padStart(3, "0");
@@ -123,11 +133,11 @@ export default function HomePavilion() {
         <main>
           <section className="pv-still">
             {/* eslint-disable-next-line @next/next/no-img-element */}
-            <img src="/pavilion/still.webp" alt="Living pavilion with a low sofa, a travertine table and black steel windows onto a garden" />
+            <img src="/pavilion/still.webp" onLoad={showFirstFrame} ref={(el) => { if (el?.complete) showFirstFrame(); }} alt="Living pavilion with a low sofa, a travertine table and black steel windows onto a garden" />
             <div>
-              <p className="pv-word">ORBINEST<span>°</span></p>
+              <p className="wordmark">ORBINEST<span>°</span></p>
               <h1>{SHOTS[0].title}</h1>
-              <p>Orbinest turns rooms into 360° tours for interior designers and builders.</p>
+              <p>We turn finished rooms into 360° tours for interior designers and builders.</p>
               <div className="pv-links">{links}</div>
             </div>
           </section>
@@ -135,13 +145,15 @@ export default function HomePavilion() {
       ) : (
         <main ref={trackRef} className="pv-track">
           <div ref={stageRef} className="pv-stage">
-            {mode === "live" && <PavilionScene progress={progress} onFrame={onFrame} onLock={onLock} onReady={onReady} locked={locked} lowStart={low} fixed={fixed} active={active} />}
+            {/* eslint-disable-next-line @next/next/no-img-element */}
+            <img src="/pavilion/plan.webp" ref={(el) => { planRef.current = el; if (el?.complete) showFirstFrame(); }} onLoad={showFirstFrame} alt="" fetchPriority="high" className="pv-plan" data-gone={ready || undefined} />
+            {mode === "live" && <PavilionScene progress={progress} kick={kick} onFrame={onFrame} onLock={onLock} onReady={onReady} locked={locked} lowStart={low} fixed={fixed} active={active} />}
 
             <header className="pv-top">
               <div className="glass pv-badge">
-                <p className="pv-word">ORBINEST<span>°</span></p>
+                <p className="wordmark">ORBINEST<span>°</span></p>
                 <i aria-hidden="true" />
-                <p ref={badgeRef} className="font-viewer-mono">{SHOTS[0].badge}</p>
+                <p ref={badgeRef} className="mono">{SHOTS[0].badge}</p>
               </div>
             </header>
 
@@ -158,14 +170,14 @@ export default function HomePavilion() {
               </div>
             ))}
 
-            <div ref={sun.panel} className="glass pv-sun font-viewer-mono" style={{ opacity: 0, visibility: "hidden" }}>
+            <div ref={sun.panel} className="glass pv-sun mono" style={{ opacity: 0, visibility: "hidden" }}>
               <p className="pv-time" ref={sun.time}>08:00 AM</p>
               <div className="pv-sunbar" aria-hidden="true"><i ref={sun.bar} /></div>
               <p className="pv-range"><span>08:00 AM</span><span>05:30 PM</span></p>
               <dl>
-                <div><dt>AZ</dt><dd ref={sun.az}>—</dd></div>
-                <div><dt>EL</dt><dd ref={sun.el}>—</dd></div>
-                <div><dt>CCT</dt><dd ref={sun.k}>—</dd></div>
+                <div><dt>AZ</dt><dd ref={sun.az}>000°</dd></div>
+                <div><dt>EL</dt><dd ref={sun.el}>00°</dd></div>
+                <div><dt>CCT</dt><dd ref={sun.k}>0000 K</dd></div>
               </dl>
               <p className="pv-place">Hyderabad, 21 December</p>
             </div>
@@ -181,9 +193,9 @@ export default function HomePavilion() {
             ))}
             <div ref={lockHud} className="pv-lock" style={{ opacity: 0, visibility: "hidden" }}>
               <div className="glass pv-badge pv-lock-name">
-                <p className="pv-word">ORBINEST<span>°</span></p>
+                <p className="wordmark">ORBINEST<span>°</span></p>
                 <i aria-hidden="true" />
-                <p className="font-viewer-mono">LIVING PAVILION • 360° LOCKED <em>YAW <span ref={yawRef}>000</span>°</em></p>
+                <p className="mono">LIVING PAVILION • 360° LOCKED <em>YAW <span ref={yawRef}>000</span>°</em></p>
               </div>
               <div className="pv-radar"><FloorplanRadar flat={RADAR} activeId="pavilion" coneRef={coneRef} wedgeRef={wedgeRef} onSelect={() => {}} /></div>
               <div className="pv-dock">
@@ -192,14 +204,14 @@ export default function HomePavilion() {
               </div>
             </div>
 
-            {!ready && mode === "live" && <p role="status" className="pv-loading font-viewer-mono">LOADING MODEL</p>}
+            {!ready && mode === "live" && <p role="status" className="pv-loading mono">Loading the room</p>}
             <div className="pv-progress" aria-hidden="true" style={{ visibility: locked ? "hidden" : undefined }}><i ref={barRef} /></div>
           </div>
         </main>
       )}
       <footer className="pv-footer">
         <p>© {new Date().getFullYear()} Orbinest, Hyderabad</p>
-        <p>The Living Pavilion is a computer-made sample room. Plant model by Rico Cilliers (CC0) and Eric Chadwick, © Darmstadt Graphics Group GmbH (<a href="https://creativecommons.org/licenses/by/4.0/">CC BY 4.0</a>), simplified.</p>
+        <p>The Living Pavilion was modelled on a computer. Plant model by Rico Cilliers (CC0) and Eric Chadwick, © Darmstadt Graphics Group GmbH (<a href="https://creativecommons.org/licenses/by/4.0/">CC BY 4.0</a>), simplified.</p>
       </footer>
     </div>
   );

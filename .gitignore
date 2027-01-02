@@ -23,3 +23,7 @@ supabase/.branches/
 .DS_Store
 Thumbs.db
 .vercel/
+
+# stitching worker
+worker/rooms/
+__pycache__/

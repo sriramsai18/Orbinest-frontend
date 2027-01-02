@@ -28,7 +28,7 @@ function LoginForm() {
   const [signedIn, setSignedIn] = useState(false);
   const [error, setError] = useState(
     searchParams.get("error") === "not_authorized"
-      ? "This login isn’t linked to a company yet. Ask Orbinest to add you."
+      ? "This login is not linked to a studio yet. Ask us to add you."
       : null
   );
   const [success, setSuccess] = useState(
@@ -51,7 +51,7 @@ function LoginForm() {
       if (signInError) {
         setError(
           signInError.code === "invalid_credentials"
-            ? "That email and password don’t match. Check both, or reset your password."
+            ? "That email and password do not match."
             : signInError.message
         );
         setBusy(false);
@@ -63,7 +63,7 @@ function LoginForm() {
       // Just long enough to see the room close.
       setTimeout(() => window.location.assign(target), calm ? 0 : 700);
     } catch {
-      setError("Couldn’t reach Orbinest. Check your connection and try again.");
+      setError("Orbinest could not be reached. Check your connection and try again.");
       setBusy(false);
     }
   }
@@ -81,9 +81,9 @@ function LoginForm() {
       if (resetError) setError(resetError.message);
       // Say the same thing for every address, so this form can't be used to
       // find out who has an account.
-      else setSuccess(`If ${address} has an account, a reset link is on its way. Open it in this browser.`);
+      else setSuccess(`If ${address} has an account, the link is on its way. Open it in this browser.`);
     } catch {
-      setError("Couldn’t reach Orbinest. Check your connection and try again.");
+      setError("Orbinest could not be reached. Check your connection and try again.");
     } finally {
       setBusy(false);
     }
@@ -97,22 +97,22 @@ function LoginForm() {
     <AuthShell closed={closed}>
       {isReset ? (
         <>
-          <AuthHeading title="Reset password">Enter the email you sign in with. You’ll get a link to choose a new password.</AuthHeading>
+          <AuthHeading title="Reset password">Enter your email. We will send a link to set a new password.</AuthHeading>
           <form onSubmit={handleReset} className="space-y-6">
             <AuthField id="reset-email" label="Email" type="email" autoComplete="email" required value={email} onChange={(e) => setEmail(e.target.value)} disabled={busy} />
             <AuthMessage error={error} success={success} />
-            <AuthButton busy={busy}>{busy ? "Sending link" : "Send reset link"}</AuthButton>
+            <AuthButton busy={busy}>{busy ? "Sending" : "Send reset link"}</AuthButton>
             <button type="button" disabled={busy} onClick={() => switchMode("login")} className={AUTH_LINK}>Back to sign in</button>
           </form>
         </>
       ) : (
         <>
-          <AuthHeading title="Sign in" />
+          <AuthHeading title="Sign in to your studio" />
           <form onSubmit={handleLogin} className="space-y-6">
             <AuthField id="email" label="Email" type="email" autoComplete="email" required value={email} onChange={(e) => setEmail(e.target.value)} disabled={busy} />
             <AuthField id="password" label="Password" type="password" autoComplete="current-password" required value={password} onChange={(e) => setPassword(e.target.value)} disabled={busy} />
             <AuthMessage error={error} success={success} />
-            <AuthButton busy={busy}>{busy ? "Signing in" : "Sign in"}</AuthButton>
+            <AuthButton busy={busy}>{busy ? "Signing In" : "Sign In"}</AuthButton>
             <button type="button" disabled={busy} onClick={() => switchMode("reset")} className={AUTH_LINK}>Forgot password?</button>
           </form>
         </>

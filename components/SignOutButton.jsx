@@ -28,31 +28,15 @@ export default function SignOutButton({ className }) {
       router.refresh();
     } catch (err) {
       console.error("[SignOutButton] Failed to sign out:", err);
-      setError(err?.message || "Could not sign out. Please try again.");
+      setError("You are still signed in. Try again.");
       setIsSigningOut(false);
     }
   }
 
   return (
-    <div className="flex flex-col items-start gap-1">
-      <button
-        type="button"
-        onClick={handleSignOut}
-        disabled={isSigningOut}
-        className={cn(
-          "flex items-center gap-1.5 text-sm text-white/50 transition-colors hover:text-white disabled:opacity-50",
-          className
-        )}
-      >
-        <LogOut className="h-3.5 w-3.5" />
-        {isSigningOut ? "Signing out…" : "Sign out"}
-      </button>
-      {error && (
-        <span className="flex items-center gap-1 text-xs text-red-400">
-          <AlertTriangle className="h-3 w-3" />
-          {error}
-        </span>
-      )}
-    </div>
+    <button type="button" onClick={handleSignOut} disabled={isSigningOut} className={cn("btn btn-text", className)} title={error || undefined}>
+      {error ? <AlertTriangle /> : <LogOut />}
+      {error ? "Try Again" : isSigningOut ? "Signing Out" : "Sign Out"}
+    </button>
   );
 }

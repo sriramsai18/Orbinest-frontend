@@ -27,7 +27,7 @@ export async function POST(request) {
   } = await supabase.auth.getUser();
 
   if (!user) {
-    return NextResponse.json({ error: "Not authenticated." }, { status: 401 });
+    return NextResponse.json({ error: "You are signed out. Sign in and try again." }, { status: 401 });
   }
 
   try {
@@ -40,7 +40,7 @@ export async function POST(request) {
 
     if (!UUID.test(projectId) || !UUID.test(captureId) || !frame || !(index >= 0 && index < 1000)) {
       return NextResponse.json(
-        { error: "Missing or invalid fields: projectId, captureId, frame, index" },
+        { error: "The photo was not sent completely. Try again." },
         { status: 400 }
       );
     }
@@ -55,10 +55,10 @@ export async function POST(request) {
       .eq("id", projectId)
       .maybeSingle();
     if (roomError) {
-      return NextResponse.json({ error: "Service unavailable." }, { status: 503 });
+      return NextResponse.json({ error: "Orbinest could not be reached. Try again." }, { status: 503 });
     }
     if (!room) {
-      return NextResponse.json({ error: "Not authorized." }, { status: 403 });
+      return NextResponse.json({ error: "This room belongs to another studio." }, { status: 403 });
     }
 
     // The capture row is written after the photos, so normally there is none
@@ -71,10 +71,10 @@ export async function POST(request) {
       .eq("id", captureId)
       .maybeSingle();
     if (existingError) {
-      return NextResponse.json({ error: "Service unavailable." }, { status: 503 });
+      return NextResponse.json({ error: "Orbinest could not be reached. Try again." }, { status: 503 });
     }
     if (existing && existing.project_id !== room.id) {
-      return NextResponse.json({ error: "Not authorized." }, { status: 403 });
+      return NextResponse.json({ error: "This room belongs to another studio." }, { status: 403 });
     }
 
     // Convert Web File to Buffer to guarantee binary data is transmitted.
@@ -93,7 +93,7 @@ export async function POST(request) {
     if (uploadError) {
       console.error("[Upload API] Storage error:", uploadError);
       return NextResponse.json(
-        { error: uploadError.message },
+        { error: "The photo could not be stored. Try again." },
         { status: 400 }
       );
     }
@@ -110,7 +110,7 @@ export async function POST(request) {
   } catch (err) {
     console.error("[Upload API] Exception:", err);
     return NextResponse.json(
-      { error: err.message || "Upload failed" },
+      { error: "The photo could not be stored. Try again." },
       { status: 500 }
     );
   }

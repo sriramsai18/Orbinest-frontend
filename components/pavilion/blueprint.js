@@ -19,7 +19,7 @@ export function drawBlueprint(resolution = 4096) {
   };
   const text = (label, x, z, size, color = INK, { align = "center", turn = 0, weight = 400, gap = 0.06 } = {}) => {
     g.save(); g.translate(X(x), Y(z)); g.rotate(turn);
-    g.font = `${weight} ${size * s}px "Viewer Mono", "JetBrains Mono", ui-monospace, monospace`;
+    g.font = `${weight} ${size * s}px "JetBrains Mono", ui-monospace, monospace`;
     if ("letterSpacing" in g) g.letterSpacing = `${size * s * gap}px`;
     g.textAlign = align; g.textBaseline = "middle"; g.fillStyle = color; g.fillText(label, 0, 0); g.restore();
   };

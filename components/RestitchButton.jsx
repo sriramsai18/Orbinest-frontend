@@ -2,50 +2,33 @@
 
 import { useState } from "react";
 import { useRouter } from "next/navigation";
-import { RefreshCw, Loader2 } from "lucide-react";
+import { RefreshCw } from "lucide-react";
+import ConfirmModal from "@/components/ConfirmModal";
+import { useToast } from "@/components/ui/Toast";
 
-export default function RestitchButton({ projectId }) {
+/** Stitches a room again from the photos it still has. */
+export default function RestitchButton({ projectId, backUrl }) {
   const router = useRouter();
-  const [isRetrying, setIsRetrying] = useState(false);
+  const { addToast } = useToast();
+  const [asking, setAsking] = useState(false);
+  const [busy, setBusy] = useState(false);
 
-  const handleRetryStitch = async () => {
-    if (!confirm("Are you sure you want to restitch this panorama using the existing frames? The room will be temporarily unavailable while processing.")) {
-      return;
-    }
-
-    setIsRetrying(true);
-    try {
-      const response = await fetch(`/api/projects/${projectId}/retry-stitch`, {
-        method: "POST",
-      });
-      if (!response.ok) {
-        const data = await response.json().catch(() => ({}));
-        throw new Error(data.error || "Retry failed");
-      }
-
-      // Redirect back to dashboard to see processing state
-      router.push("/admin/projects");
-      router.refresh();
-    } catch (err) {
-      alert(`Error retrying stitch: ${err.message || err}`);
-      setIsRetrying(false);
-    }
+  const restitch = async () => {
+    setBusy(true);
+    const response = await fetch(`/api/projects/${projectId}/retry-stitch`, { method: "POST" }).catch(() => null);
+    if (response?.ok) return router.push(backUrl);
+    setBusy(false);
+    setAsking(false);
+    return addToast((await response?.json().catch(() => null))?.error || "Orbinest could not be reached. Try again.", "error");
   };
 
   return (
-    <button
-      type="button"
-      onClick={handleRetryStitch}
-      disabled={isRetrying}
-      className="flex items-center gap-1.5 text-sm text-amber-400/80 transition-colors hover:text-amber-300 disabled:opacity-50"
-      title="Restitch Panorama (if alignment was inaccurate)"
-    >
-      {isRetrying ? (
-        <Loader2 className="h-3.5 w-3.5 animate-spin" />
-      ) : (
-        <RefreshCw className="h-3.5 w-3.5" />
-      )}
-      Restitch Panorama
-    </button>
+    <>
+      <button type="button" onClick={() => setAsking(true)} className="btn btn-text"><RefreshCw />Stitch Again</button>
+      <ConfirmModal
+        open={asking} loading={busy} title="Stitch this room again?" message="The same photos are used. Visitors cannot open the room until it is finished."
+        confirmLabel="Stitch Again" cancelLabel="Keep It" onConfirm={restitch} onCancel={() => !busy && setAsking(false)}
+      />
+    </>
   );
 }
